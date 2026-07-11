@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Info, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useVault } from '../../contexts/VaultContext';
@@ -11,6 +11,15 @@ import WorkoutCompletionSheet, { CompletionData } from '../../components/workout
 import { computeStreak, getTodayISO, makeSetKey } from '../../utils/workoutDates';
 import { lightTap } from '../../utils/haptics';
 import {
+  defaultAmountFromSpec,
+  getExerciseLogUnit,
+  getWeightLabel,
+  logUnitFieldLabel,
+  logUnitLabel,
+  logUnitNumpadTitle,
+  resolveLoggedAmount,
+} from '../../utils/exerciseUnits';
+import {
   getPreviousPerformance,
   logSet,
   suggestWeight,
@@ -20,11 +29,14 @@ import { syncStructuredGoals } from '../../services/goalService';
 import { suggestNextWorkoutDay } from '../../services/insightsService';
 import {
   clearWorkoutSession,
+  countCompletedSets,
   findCurrentIndices,
   saveWorkoutSession,
 } from '../../services/workoutSessionService';
 import { AthleteProfile, Exercise } from '../../types';
 import { EXERCISE_LIBRARY } from '../../data/exerciseLibrary';
+
+const REST_SECONDS = 90;
 
 export default function WorkoutScreen() {
   const { activeProfile, updateActiveProfile } = useVault();
@@ -33,7 +45,7 @@ export default function WorkoutScreen() {
     setCuesModalState,
     setActiveTab,
   } = useUI();
-  const { startRestTimer } = useRestTimer();
+  const { startRestTimer, dismissRestTimer } = useRestTimer();
   const { currentDay, setCurrentDay, activeWorkout, days } = useWorkoutDay(activeProfile);
 
   const [checkedWarmups, setCheckedWarmups] = useState<Record<string, boolean>>({});
@@ -42,17 +54,14 @@ export default function WorkoutScreen() {
   const [numpadValue, setNumpadValue] = useState('');
   const [numpadMode, setNumpadMode] = useState<'weight' | 'reps'>('weight');
   const [completionData, setCompletionData] = useState<CompletionData | null>(null);
-  const [noteDraft, setNoteDraft] = useState('');
+  const [noteDraft, setNoteDraft] = useState<string | null>(null);
   const [swapForIdx, setSwapForIdx] = useState<number | null>(null);
 
   const todayISO = getTodayISO();
-  const setKeyPrefix = `${todayISO}-${currentDay}`;
 
   const totalSets = activeWorkout.exercises.reduce((s, e) => s + e.sets, 0);
-  const doneSets = Object.keys(activeProfile.completedSets).filter((k) =>
-    k.startsWith(setKeyPrefix)
-  ).length;
-  const completionPct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+  const doneSets = countCompletedSets(activeProfile, todayISO, currentDay);
+  const completionPct = totalSets > 0 ? Math.min(100, Math.round((doneSets / totalSets) * 100)) : 0;
 
   const currentExerciseIdx = useMemo(() => {
     return findCurrentIndices(activeProfile, activeWorkout, currentDay).exerciseIdx;
@@ -80,27 +89,60 @@ export default function WorkoutScreen() {
       }
       const projectedStreak = computeStreak(projected);
       const weight = parseFloat(activeProfile.savedWeights[ex.name] || '0') || 0;
-      const reps = parseInt(activeProfile.workoutSession?.savedReps?.[ex.name] || '8', 10) || 8;
+      const savedRepsRaw = activeProfile.workoutSession?.savedReps?.[ex.name];
+      const reps = ex.bodyweight
+        ? resolveLoggedAmount(ex, savedRepsRaw)
+        : (() => {
+            const parsed = parseInt(savedRepsRaw || '', 10);
+            if (!isNaN(parsed) && parsed > 0) return parsed;
+            return defaultAmountFromSpec(ex.spec) ?? 8;
+          })();
+
+      if (ex.bodyweight && reps === null) {
+        triggerToast(`Log ${logUnitFieldLabel(getExerciseLogUnit(ex)).toLowerCase()} before completing this set`);
+        return;
+      }
+
+      if (!ex.bodyweight && weight <= 0) {
+        triggerToast('Log weight before completing this set');
+        return;
+      }
+      const setEntry = {
+        date: todayISO,
+        exercise: ex.name,
+        setIdx: sIdx,
+        // Bodyweight work carries no external load — keep volume stats honest.
+        weight: ex.bodyweight ? 0 : weight,
+        reps: reps!,
+        completed: true,
+      };
+
+      // Reset the session clock on the first logged set so browsing the plan
+      // earlier in the day doesn't inflate workout duration.
+      const isFirstSetToday = countCompletedSets(activeProfile, todayISO, currentDay) === 0;
+      const startedAt = isFirstSetToday
+        ? new Date().toISOString()
+        : activeProfile.workoutSession?.startedAt ?? new Date().toISOString();
 
       updateActiveProfile((prev) => {
-        let nextWorkouts = prev.completedWorkouts ?? [];
-        let lastActiveDate = prev.lastActiveDate || '';
-        const session = prev.workoutSession;
-        const startedAt = session?.startedAt ?? new Date().toISOString();
-        const durationMs = Date.now() - new Date(startedAt).getTime();
+        let next: AthleteProfile = { ...prev, completedSets: nextSets };
+        next = logSet(next, setEntry);
+        if (ex.bodyweight) {
+          next = maybeUpdatePRFromExercise(next, ex.name, reps, reps);
+        } else if (weight > 0) {
+          next = maybeUpdatePRFromExercise(next, ex.name, weight, reps);
+        }
 
+        let nextWorkouts = next.completedWorkouts ?? [];
+        let lastActiveDate = next.lastActiveDate || '';
         if (justFinished && !nextWorkouts.some((w) => w.date === todayISO)) {
-          const vol = computeWorkoutVolume(
-            { ...prev, completedSets: nextSets },
-            todayISO,
-            currentDay
-          );
+          const vol = computeWorkoutVolume(next, todayISO, currentDay);
           nextWorkouts = [
             ...nextWorkouts,
             {
               date: todayISO,
               dayName: currentDay,
-              durationMs,
+              durationMs: Date.now() - new Date(startedAt).getTime(),
               volumeLoad: vol.volumeLoad,
               count: vol.totalSets,
             },
@@ -108,26 +150,12 @@ export default function WorkoutScreen() {
           lastActiveDate = todayISO;
         }
 
-        let next: AthleteProfile = {
-          ...prev,
-          completedSets: nextSets,
+        next = {
+          ...next,
           completedWorkouts: nextWorkouts,
           lastActiveDate,
           streak: computeStreak(nextWorkouts),
         };
-        next = logSet(next, {
-          date: todayISO,
-          exercise: ex.name,
-          setIdx: sIdx,
-          weight: ex.bodyweight ? reps : weight,
-          reps,
-          completed: true,
-        });
-        if (ex.bodyweight) {
-          next = maybeUpdatePRFromExercise(next, ex.name, reps, reps);
-        } else if (weight > 0) {
-          next = maybeUpdatePRFromExercise(next, ex.name, weight, reps);
-        }
         next = { ...next, structuredGoals: syncStructuredGoals(next) };
         if (justFinished) next = clearWorkoutSession(next);
         else {
@@ -136,54 +164,85 @@ export default function WorkoutScreen() {
             exerciseIdx: exIdx,
             setIdx: sIdx,
             startedAt,
-            restTimer: { remaining: 90, max: 90, running: true },
+            restTimer: { remaining: REST_SECONDS, max: REST_SECONDS, running: true },
           });
         }
         return next;
       });
 
       lightTap();
-      triggerToast('Set logged — rest timer started');
-      startRestTimer(90);
 
       if (justFinished) {
-        const vol = computeWorkoutVolume(
-          { ...activeProfile, completedSets: nextSets },
-          todayISO,
-          currentDay
-        );
-        const session = activeProfile.workoutSession;
+        dismissRestTimer();
+        // Build the finished state locally so the sheet reflects the final set too.
+        let finished: AthleteProfile = {
+          ...activeProfile,
+          completedSets: nextSets,
+          setHistory: [...(activeProfile.setHistory ?? []), setEntry],
+        };
+        if (ex.bodyweight) {
+          finished = maybeUpdatePRFromExercise(finished, ex.name, reps, reps);
+        } else if (weight > 0) {
+          finished = maybeUpdatePRFromExercise(finished, ex.name, weight, reps);
+        }
+        const vol = computeWorkoutVolume(finished, todayISO, currentDay);
         setCompletionData({
           title: activeWorkout.title,
-          durationMs: session?.startedAt
-            ? Date.now() - new Date(session.startedAt).getTime()
-            : 0,
+          durationMs: Date.now() - new Date(startedAt).getTime(),
           totalSets: vol.totalSets,
           totalReps: vol.totalReps,
           volumeLoad: vol.volumeLoad,
           streak: projectedStreak,
-          prsAchieved: getPRsAchievedToday({
-            ...activeProfile,
-            completedSets: nextSets,
-          }),
-          nextWorkoutDay: suggestNextWorkoutDay(
-            projected,
-            days,
-            currentDay
-          ),
+          prsAchieved: getPRsAchievedToday(finished),
+          nextWorkoutDay: suggestNextWorkoutDay(projected, days, currentDay),
         });
+      } else {
+        triggerToast('Set logged — rest timer started');
+        startRestTimer(REST_SECONDS);
       }
       return;
     }
 
-    updateActiveProfile((prev) => ({
-      ...prev,
-      completedSets: { ...prev.completedSets, [key]: false },
-    }));
+    // Untoggle: remove the set and roll back everything derived from it.
+    updateActiveProfile((prev) => {
+      const nextSets = { ...prev.completedSets };
+      delete nextSets[key];
+
+      // Today's workout is no longer complete — drop its completion record.
+      const nextWorkouts = (prev.completedWorkouts ?? []).filter(
+        (w) => !(w.date === todayISO && w.dayName === currentDay)
+      );
+
+      // Drop the matching set log so volume stats stay accurate.
+      const setHistory = [...(prev.setHistory ?? [])];
+      for (let i = setHistory.length - 1; i >= 0; i--) {
+        const s = setHistory[i];
+        if (s.date === todayISO && s.exercise === ex.name && s.setIdx === sIdx) {
+          setHistory.splice(i, 1);
+          break;
+        }
+      }
+
+      const lastActiveDate = nextWorkouts.map((w) => w.date).sort().slice(-1)[0] ?? '';
+
+      return {
+        ...prev,
+        completedSets: nextSets,
+        completedWorkouts: nextWorkouts,
+        setHistory,
+        lastActiveDate,
+        streak: computeStreak(nextWorkouts),
+      };
+    });
   };
 
   const activeProtocol = WARM_UPS[activeWorkout.tag] || { title: '', focus: '', routine: [] };
   const noteKey = `${todayISO}-${currentDay}`;
+
+  // Each day keeps its own saved note — drop any in-progress draft when switching.
+  useEffect(() => {
+    setNoteDraft(null);
+  }, [noteKey, activeProfile.id]);
 
   const openNumpad = (exName: string, mode: 'weight' | 'reps') => {
     setNumpadMode(mode);
@@ -207,6 +266,8 @@ export default function WorkoutScreen() {
       category: entry.category,
       sets: original.sets,
       bodyweight: bodyweight || original.bodyweight,
+      timer: original.timer,
+      logUnit: original.logUnit,
     };
   };
 
@@ -215,10 +276,18 @@ export default function WorkoutScreen() {
     const replacement = buildSwapExercise(altName, original);
     if (!replacement) return;
     const swapKey = `${currentDay}-${exIdx}`;
-    updateActiveProfile((prev) => ({
-      ...prev,
-      exerciseSwaps: { ...(prev.exerciseSwaps ?? {}), [swapKey]: replacement },
-    }));
+    const setPrefix = `${todayISO}-${currentDay}-${exIdx}-`;
+    updateActiveProfile((prev) => {
+      const nextSets = { ...prev.completedSets };
+      Object.keys(nextSets).forEach((k) => {
+        if (k.startsWith(setPrefix)) delete nextSets[k];
+      });
+      return {
+        ...prev,
+        completedSets: nextSets,
+        exerciseSwaps: { ...(prev.exerciseSwaps ?? {}), [swapKey]: replacement },
+      };
+    });
     setSwapForIdx(null);
     triggerToast(`Swapped to ${replacement.name}`);
   };
@@ -246,6 +315,8 @@ export default function WorkoutScreen() {
                 setCurrentDay(day);
                 updateActiveProfile((prev) => saveWorkoutSession(prev, { day }));
               }}
+              aria-pressed={currentDay === day}
+              aria-label={day}
               className={`py-2.5 px-3 rounded-lg font-semibold text-xs flex-1 min-w-[44px] min-h-[44px] ${
                 currentDay === day ? 'bg-white text-black' : 'text-zinc-400'
               }`}
@@ -312,6 +383,10 @@ export default function WorkoutScreen() {
         const suggestion = suggestWeight(activeProfile, ex.name);
         const prevPerf = getPreviousPerformance(activeProfile, ex.name);
         const isCurrent = exIdx === currentExerciseIdx;
+        const logUnit = getExerciseLogUnit(ex);
+        const unitLabel = logUnitLabel(logUnit);
+        const weightLabel = getWeightLabel(ex.name);
+        const savedRepsDisplay = activeProfile.workoutSession?.savedReps?.[ex.name];
 
         return (
           <div
@@ -371,42 +446,66 @@ export default function WorkoutScreen() {
 
             <div className="grid grid-cols-2 gap-3 mb-4 text-sm">
               {!ex.bodyweight ? (
-                <button
-                  type="button"
-                  onClick={() => openNumpad(ex.name, 'weight')}
-                  className="bg-ntc border border-ntc-border rounded-xl p-3 text-left min-h-[44px]"
-                >
-                  <span className="text-[10px] text-zinc-500 block">Weight</span>
-                  <span className="font-bold text-white">
-                    {activeProfile.savedWeights[ex.name]
-                      ? `${activeProfile.savedWeights[ex.name]} lbs`
-                      : 'Tap to log'}
-                  </span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => openNumpad(ex.name, 'weight')}
+                    className="bg-ntc border border-ntc-border rounded-xl p-3 text-left min-h-[44px]"
+                  >
+                    <span className="text-[10px] text-zinc-500 block">{weightLabel.field}</span>
+                    <span className="font-bold text-white">
+                      {activeProfile.savedWeights[ex.name]
+                        ? `${activeProfile.savedWeights[ex.name]} ${weightLabel.unit}`
+                        : 'Tap to log'}
+                    </span>
+                    <span className="text-[10px] text-zinc-600 block">{weightLabel.hint}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openNumpad(ex.name, 'reps')}
+                    className="bg-ntc border border-ntc-border rounded-xl p-3 text-left min-h-[44px]"
+                  >
+                    <span className="text-[10px] text-zinc-500 block">Reps</span>
+                    <span className="font-bold text-white">
+                      {savedRepsDisplay || defaultAmountFromSpec(ex.spec)?.toString() || 'Tap to log'}
+                    </span>
+                  </button>
+                  <div className="col-span-2 bg-ntc border border-ntc-border rounded-xl p-3">
+                    <span className="text-[10px] text-zinc-500 block">Suggested</span>
+                    <span className="font-bold text-volt-500">
+                      {suggestion.weight > 0 ? `${suggestion.weight} ${weightLabel.unit}` : '—'}
+                    </span>
+                    <span className="text-[10px] text-zinc-600 block">{suggestion.reason}</span>
+                  </div>
+                </>
               ) : (
                 <button
                   type="button"
                   onClick={() => openNumpad(ex.name, 'reps')}
                   className="bg-ntc border border-ntc-border rounded-xl p-3 text-left min-h-[44px]"
                 >
-                  <span className="text-[10px] text-zinc-500 block">Reps / sec</span>
+                  <span className="text-[10px] text-zinc-500 block">{logUnitFieldLabel(logUnit)}</span>
                   <span className="font-bold text-white">
                     {activeProfile.workoutSession?.savedReps?.[ex.name] || 'Tap to log'}
                   </span>
                 </button>
               )}
-              <div className="bg-ntc border border-ntc-border rounded-xl p-3">
-                <span className="text-[10px] text-zinc-500 block">Suggested</span>
-                <span className="font-bold text-volt-500">
-                  {suggestion.weight > 0 ? `${suggestion.weight} lbs` : '—'}
-                </span>
-                <span className="text-[10px] text-zinc-600 block">{suggestion.reason}</span>
-              </div>
+              {ex.bodyweight && (
+                <div className="bg-ntc border border-ntc-border rounded-xl p-3">
+                  <span className="text-[10px] text-zinc-500 block">Last logged</span>
+                  <span className="font-bold text-volt-500">
+                    {prevPerf ? `${prevPerf.reps ?? prevPerf.weight} ${unitLabel}` : '—'}
+                  </span>
+                  <span className="text-[10px] text-zinc-600 block">
+                    {prevPerf ? `on ${prevPerf.date}` : 'Log your first set'}
+                  </span>
+                </div>
+              )}
             </div>
 
-            {prevPerf && (
+            {prevPerf && !ex.bodyweight && (
               <p className="text-xs text-zinc-500 mb-3">
-                Previous: {prevPerf.weight} {ex.bodyweight ? 'reps' : 'lbs'} on {prevPerf.date}
+                Previous: {prevPerf.weight} lbs × {prevPerf.reps ?? '—'} on {prevPerf.date}
               </p>
             )}
 
@@ -439,15 +538,17 @@ export default function WorkoutScreen() {
       <div className="bg-ntc-elevated border border-ntc-border rounded-2xl p-4">
         <label className="text-xs text-zinc-500 block mb-2">Workout notes</label>
         <textarea
-          value={noteDraft || activeProfile.workoutNotes?.[noteKey] || ''}
+          value={noteDraft ?? activeProfile.workoutNotes?.[noteKey] ?? ''}
           onChange={(e) => setNoteDraft(e.target.value)}
           onBlur={() => {
-            if (noteDraft) {
-              updateActiveProfile((prev) => ({
-                ...prev,
-                workoutNotes: { ...(prev.workoutNotes ?? {}), [noteKey]: noteDraft },
-              }));
-            }
+            if (noteDraft === null) return;
+            const trimmed = noteDraft.trim();
+            updateActiveProfile((prev) => {
+              const notes = { ...(prev.workoutNotes ?? {}) };
+              if (trimmed) notes[noteKey] = trimmed;
+              else delete notes[noteKey];
+              return { ...prev, workoutNotes: notes };
+            });
           }}
           placeholder="How did it feel?"
           className="w-full bg-ntc border border-ntc-border rounded-xl p-3 text-sm text-white min-h-[80px]"
@@ -478,37 +579,74 @@ export default function WorkoutScreen() {
       <NumpadBottomSheet
         isOpen={numpadOpenFor !== null}
         onClose={() => setNumpadOpenFor(null)}
-        title={numpadOpenFor ? `${numpadMode === 'reps' ? 'REPS' : 'WEIGHT'} — ${numpadOpenFor}` : 'LOG'}
+        title={
+          numpadOpenFor
+            ? `${numpadMode === 'reps'
+                ? (() => {
+                    const loggedEx = activeWorkout.exercises.find((e) => e.name === numpadOpenFor);
+                    if (loggedEx?.bodyweight) {
+                      return logUnitNumpadTitle(getExerciseLogUnit(loggedEx));
+                    }
+                    return 'REPS';
+                  })()
+                : getWeightLabel(numpadOpenFor).field.toUpperCase()} — ${numpadOpenFor}`
+            : 'LOG'
+        }
+        readoutLabel={
+          numpadMode === 'reps'
+            ? (() => {
+                const loggedEx = activeWorkout.exercises.find((e) => e.name === numpadOpenFor);
+                if (loggedEx?.bodyweight) return logUnitFieldLabel(getExerciseLogUnit(loggedEx));
+                return 'Reps';
+              })()
+            : getWeightLabel(numpadOpenFor ?? '').field
+        }
+        unitSuffix={
+          numpadMode === 'reps'
+            ? (() => {
+                const loggedEx = activeWorkout.exercises.find((e) => e.name === numpadOpenFor);
+                if (loggedEx?.bodyweight) return logUnitLabel(getExerciseLogUnit(loggedEx));
+                return '';
+              })()
+            : getWeightLabel(numpadOpenFor ?? '').unit
+        }
         mode={numpadMode}
         value={numpadValue}
         onValueChange={setNumpadValue}
         onSave={() => {
           if (!numpadOpenFor) return;
+          // PRs are awarded when a set is completed, not when a value is typed.
           if (numpadMode === 'reps') {
             const reps = parseInt(numpadValue, 10);
-            updateActiveProfile((prev) => {
-              let next = saveWorkoutSession(prev, {
+            const loggedEx = activeWorkout.exercises.find((e) => e.name === numpadOpenFor);
+            const unit = loggedEx?.bodyweight ? getExerciseLogUnit(loggedEx) : 'reps';
+            updateActiveProfile((prev) =>
+              saveWorkoutSession(prev, {
                 day: currentDay,
                 savedReps: {
                   ...(prev.workoutSession?.savedReps ?? {}),
                   [numpadOpenFor]: numpadValue,
                 },
-              });
-              if (!isNaN(reps) && reps > 0) next = maybeUpdatePRFromExercise(next, numpadOpenFor, reps, reps);
-              return next;
-            });
-            if (!isNaN(reps) && reps > 0) triggerToast(`Logged ${numpadValue} reps`);
+              })
+            );
+            if (!isNaN(reps) && reps > 0) {
+              triggerToast(
+                `Saved: ${numpadValue}${loggedEx?.bodyweight ? ` ${logUnitLabel(unit)}` : ' reps'}`
+              );
+            }
           } else {
             const wt = parseFloat(numpadValue);
-            updateActiveProfile((prev) => {
-              let next = {
-                ...prev,
-                savedWeights: { ...prev.savedWeights, [numpadOpenFor]: numpadValue },
-              };
-              if (!isNaN(wt) && wt > 0) next = maybeUpdatePRFromExercise(next, numpadOpenFor, wt);
-              return saveWorkoutSession(next, { day: currentDay });
-            });
-            if (!isNaN(wt) && wt > 0) triggerToast(`Weight logged: ${numpadValue} lbs`);
+            const wl = getWeightLabel(numpadOpenFor);
+            updateActiveProfile((prev) =>
+              saveWorkoutSession(
+                {
+                  ...prev,
+                  savedWeights: { ...prev.savedWeights, [numpadOpenFor]: numpadValue },
+                },
+                { day: currentDay }
+              )
+            );
+            if (!isNaN(wt) && wt > 0) triggerToast(`Saved: ${numpadValue} ${wl.unit} (${wl.hint})`);
           }
         }}
       />

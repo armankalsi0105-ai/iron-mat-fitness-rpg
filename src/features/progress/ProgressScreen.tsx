@@ -29,6 +29,7 @@ import { updatePR, countPRs } from '../../services/prService';
 import { syncStructuredGoals } from '../../services/goalService';
 import { upsertRecoveryLog } from '../../services/recoveryService';
 import { PRLift } from '../../types';
+import { getTodayISO } from '../../utils/workoutDates';
 
 export default function ProgressScreen() {
   const { activeProfile, updateActiveProfile, addBodyWeight, flushVault } = useVault();
@@ -103,7 +104,7 @@ export default function ProgressScreen() {
               <button
                 type="button"
                 onClick={() => {
-                  const today = new Date().toISOString().split('T')[0];
+                  const today = getTodayISO();
                   updateActiveProfile((prev) => rescheduleMissedWorkout(prev, m.date, today));
                   triggerToast('Rescheduled to today');
                 }}

@@ -8,6 +8,7 @@ import {
   updateProfileInVault,
 } from '../services/vaultService';
 import { detectMissedWorkouts } from '../services/insightsService';
+import { getTodayISO } from '../utils/workoutDates';
 
 interface VaultContextValue {
   vault: VaultState;
@@ -107,7 +108,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addBodyWeight = useCallback((weight: number) => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getTodayISO();
     updateActiveProfile((prev) => ({
       ...prev,
       weight,

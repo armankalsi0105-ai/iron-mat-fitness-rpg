@@ -73,6 +73,7 @@ function RecoveryTracker({ profile, onSave }: RecoveryTrackerProps) {
               min={s.label === 'Sleep' ? 4 : 1}
               max={s.max}
               value={s.value}
+              aria-label={`${s.label}${s.unit ? ` in ${s.unit}` : ''}`}
               onChange={(e) => {
                 s.set(parseInt(e.target.value, 10));
                 setSavedToday(false);

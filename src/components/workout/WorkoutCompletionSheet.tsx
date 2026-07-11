@@ -3,7 +3,7 @@ import { motion } from 'motion/react';
 import { Flame, Trophy, Clock, Dumbbell, TrendingUp, ArrowRight } from 'lucide-react';
 import { PRLift } from '../../types';
 import { formatDuration } from '../../services/workoutSessionService';
-import { getPRUnit } from '../../services/prService';
+import { useFocusTrap } from '../../hooks/useFocusTrap';
 
 export interface CompletionData {
   title: string;
@@ -23,6 +23,8 @@ interface WorkoutCompletionSheetProps {
 }
 
 function WorkoutCompletionSheet({ data, onDone, onNextWorkout }: WorkoutCompletionSheetProps) {
+  const dialogRef = useFocusTrap(true, onDone);
+
   return (
     <motion.div
       initial={{ opacity: 0 }}
@@ -32,16 +34,20 @@ function WorkoutCompletionSheet({ data, onDone, onNextWorkout }: WorkoutCompleti
       onClick={onDone}
     >
       <motion.div
+        ref={dialogRef}
         initial={{ y: 24, scale: 0.97 }}
         animate={{ y: 0, scale: 1 }}
         onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="workout-complete-title"
         className="w-full max-w-sm bg-ntc-elevated border border-ntc-border rounded-2xl p-5 max-h-[85dvh] overflow-y-auto"
       >
         <div className="flex items-center gap-3 mb-5">
-          <Trophy size={22} className="text-volt-500 shrink-0" />
+          <Trophy size={22} className="text-volt-500 shrink-0" aria-hidden />
           <div>
             <p className="text-xs text-volt-500 uppercase font-semibold">Workout complete</p>
-            <h3 className="text-xl font-black text-white">{data.title}</h3>
+            <h3 id="workout-complete-title" className="text-xl font-black text-white">{data.title}</h3>
           </div>
         </div>
 
@@ -54,7 +60,7 @@ function WorkoutCompletionSheet({ data, onDone, onNextWorkout }: WorkoutCompleti
           <div className="bg-ntc rounded-xl p-3 border border-ntc-border">
             <Dumbbell size={14} className="text-zinc-500 mb-1" />
             <span className="text-lg font-black text-white block">{data.totalSets}</span>
-            <p className="text-[10px] text-zinc-500">sets · {data.totalReps} reps</p>
+            <p className="text-[10px] text-zinc-500">sets · {data.totalReps} total reps</p>
           </div>
           <div className="bg-ntc rounded-xl p-3 border border-ntc-border">
             <TrendingUp size={14} className="text-zinc-500 mb-1" />

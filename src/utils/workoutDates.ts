@@ -2,8 +2,16 @@
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Local calendar date as YYYY-MM-DD (avoids UTC midnight shifting evening workouts). */
+export function formatLocalISO(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function getTodayISO(): string {
-  return new Date().toISOString().split('T')[0];
+  return formatLocalISO(new Date());
 }
 
 export function isISODateString(value: string): boolean {
@@ -15,9 +23,9 @@ export function makeSetKey(date: string, day: string, exIdx: number, sIdx: numbe
 }
 
 export function prevDayISO(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`);
+  const d = new Date(`${iso}T12:00:00`);
   d.setDate(d.getDate() - 1);
-  return d.toISOString().split('T')[0];
+  return formatLocalISO(d);
 }
 
 export function computeStreak(completedWorkouts: { date: string }[]): number {
@@ -45,18 +53,24 @@ export function computeStreak(completedWorkouts: { date: string }[]): number {
 
 export const CALENDAR_WINDOW_DAYS = 28;
 
+/** Fixed 4-week training block: Monday 22 Jun 2026 through Sunday 19 Jul 2026. */
+export const CALENDAR_WINDOW_START_ISO = '2026-06-22';
+
+export const CALENDAR_WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
 export function getCalendarWindowStart(): Date {
-  const start = new Date();
-  start.setHours(0, 0, 0, 0);
-  start.setDate(start.getDate() - (CALENDAR_WINDOW_DAYS - 1));
-  return start;
+  return new Date(`${CALENDAR_WINDOW_START_ISO}T00:00:00`);
+}
+
+export function getCalendarWindowEndISO(): string {
+  return dateForCalendarIndex(CALENDAR_WINDOW_DAYS - 1);
 }
 
 export function dateForCalendarIndex(idx: number): string {
   const start = getCalendarWindowStart();
   const d = new Date(start);
   d.setDate(start.getDate() + idx);
-  return d.toISOString().split('T')[0];
+  return formatLocalISO(d);
 }
 
 export function dayNameForISO(iso: string): string {

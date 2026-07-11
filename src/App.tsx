@@ -95,7 +95,7 @@ function AppContent() {
 
           <RestTimerHUD />
 
-          {activeTab !== 'workout' && !timerActive && (
+          {activeTab !== 'home' && activeTab !== 'workout' && !timerActive && (
             <button
               onClick={() => setActiveTab('workout')}
               className="fixed bottom-24 right-5 z-40 bg-white hover:bg-zinc-100 text-black font-bold text-sm rounded-full px-6 py-3.5 flex items-center gap-2 shadow-lg min-h-[44px]"
