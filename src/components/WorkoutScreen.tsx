@@ -6,6 +6,13 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { CharacterProfile, WorkoutDay } from '../types';
 import { WARM_UPS } from '../data';
+import {
+  getDateKeyForWeekday,
+  computeProgramStreak,
+  toDateKey,
+  startOfDay,
+  DayOfWeek,
+} from '../schedule';
 import PremiumCard from './ui/PremiumCard';
 import SectionHeader from './ui/SectionHeader';
 import Button from './ui/Button';
@@ -23,28 +30,36 @@ interface WorkoutScreenProps {
   setCheckedWarmups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   isWarmupOpen: boolean;
   setIsWarmupOpen: (open: boolean) => void;
-  warmupTimerActive: boolean;
-  setWarmupTimerActive: (active: boolean) => void;
-  warmupTimeRemaining: number;
-  setWarmupTimeRemaining: React.Dispatch<React.SetStateAction<number>>;
-  setTimerRemaining: (val: number) => void;
-  setTimerMax: (val: number) => void;
-  setTimerRunning: (val: boolean) => void;
+  startRestTimer: (seconds?: number) => void;
   isSynthRunning: boolean;
-  setIsSynthRunning: (running: boolean) => void;
   synthTrack: string;
   setSynthTrack: (track: string) => void;
-  synthVolume: number;
-  setSynthVolume: (vol: number) => void;
   handleInitSynthAudio: () => void;
   handleStopSynthAudio: () => void;
   setCuesModalState: (state: { isOpen: boolean; exerciseName: string; category: string }) => void;
-  getBadgeIconComponent: (icon: string, size?: number) => React.ReactNode;
+  onViewProgress: () => void;
   programStarted: boolean;
   daysUntilStart: number;
 }
 
 const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** Appends a completed-workout log for the given date (deduped) and refreshes the streak. */
+function withWorkoutLogged(
+  profile: CharacterProfile,
+  dateKey: string,
+  dayName: string,
+  setCount: number
+): CharacterProfile {
+  const existing = profile.completedWorkouts || [];
+  if (existing.some((cw) => cw.date === dateKey)) return profile;
+  const completedWorkouts = [...existing, { date: dateKey, dayName, count: setCount }];
+  return {
+    ...profile,
+    completedWorkouts,
+    streak: computeProgramStreak(completedWorkouts),
+  };
+}
 
 export default function WorkoutScreen({
   activeProfile,
@@ -57,15 +72,14 @@ export default function WorkoutScreen({
   setCheckedWarmups,
   isWarmupOpen,
   setIsWarmupOpen,
-  setTimerRemaining,
-  setTimerMax,
-  setTimerRunning,
+  startRestTimer,
   isSynthRunning,
   synthTrack,
   setSynthTrack,
   handleInitSynthAudio,
   handleStopSynthAudio,
   setCuesModalState,
+  onViewProgress,
   programStarted,
   daysUntilStart,
 }: WorkoutScreenProps) {
@@ -75,6 +89,17 @@ export default function WorkoutScreen({
   const activeProtocol = WARM_UPS[activeWorkout.tag] || { title: '', focus: '', routine: [] };
   const currentWarmups = activeProtocol.routine;
 
+  // Set logs are keyed by the concrete date this weekday falls on within the
+  // current week, so the board resets naturally every week.
+  const dayDateKey = useMemo(() => getDateKeyForWeekday(currentDay as DayOfWeek), [currentDay]);
+  const todayKey = toDateKey(startOfDay(new Date()));
+  const isFutureDay = dayDateKey > todayKey;
+
+  const setKey = useCallback(
+    (exIdx: number, sIdx: number) => `${dayDateKey}-${exIdx}-${sIdx}`,
+    [dayDateKey]
+  );
+
   const totalSets = useMemo(
     () => activeWorkout.exercises?.reduce((sum, ex) => sum + ex.sets, 0) || 0,
     [activeWorkout]
@@ -82,28 +107,48 @@ export default function WorkoutScreen({
 
   const completedSetsCount = useMemo(
     () =>
-      Object.keys(activeProfile.completedSets || {}).filter((k) =>
-        k.startsWith(currentDay)
+      Object.entries(activeProfile.completedSets || {}).filter(
+        ([k, done]) => done && k.startsWith(dayDateKey)
       ).length,
-    [activeProfile.completedSets, currentDay]
+    [activeProfile.completedSets, dayDateKey]
   );
 
   const progressPct = totalSets > 0 ? Math.round((completedSetsCount / totalSets) * 100) : 0;
   const isComplete = totalSets > 0 && completedSetsCount >= totalSets;
 
-  const handleToggleWarmup = (item: string) => {
+  const guardLogging = (): boolean => {
     if (!programStarted) {
-      triggerToast('Warm-ups unlock when the program starts.');
-      return;
+      triggerToast('Logging unlocks when the program starts.');
+      return false;
     }
-    const nextCheck = { ...checkedWarmups, [item]: !checkedWarmups[item] };
+    if (isFutureDay) {
+      triggerToast(`${currentDay}'s session unlocks on the day.`);
+      return false;
+    }
+    return true;
+  };
+
+  const handleToggleWarmup = (item: string) => {
+    if (!guardLogging()) return;
+
+    const wasChecked = !!checkedWarmups[item];
+    const nextCheck = { ...checkedWarmups, [item]: !wasChecked };
     setCheckedWarmups(nextCheck);
+
+    // Only count *full* protocols toward the warm-up achievement.
+    const isFull = (state: Record<string, boolean>) =>
+      currentWarmups.length > 0 &&
+      currentWarmups.every((_, idx) => state[`${currentDay}-${idx}`]);
+    const protocolDelta = isFull(nextCheck) ? 1 : isFull(checkedWarmups) ? -1 : 0;
+
     updateActiveProfile((prev) => ({
       ...prev,
-      xp: Math.max(0, (prev.xp || 0) + (!checkedWarmups[item] ? 5 : -5)),
-      warmupsCompleted: (prev.warmupsCompleted || 0) + (!checkedWarmups[item] ? 1 : -1),
+      xp: Math.max(0, (prev.xp || 0) + (!wasChecked ? 5 : -5)),
+      warmupsCompleted: Math.max(0, (prev.warmupsCompleted || 0) + protocolDelta),
     }));
-    if (!checkedWarmups[item]) triggerToast('+5 XP · Warm-up done');
+    if (!wasChecked) {
+      triggerToast(protocolDelta > 0 ? 'Warm-up protocol complete! +5 XP' : '+5 XP · Warm-up done');
+    }
   };
 
   const handleToggleSetComplete = useCallback(
@@ -112,12 +157,25 @@ export default function WorkoutScreen({
         triggerToast('Set logging unlocks when the program starts.');
         return;
       }
-      const key = `${currentDay}-${exIdx}-${sIdx}`;
+      if (isFutureDay) {
+        triggerToast(`${currentDay}'s session unlocks on the day.`);
+        return;
+      }
+      const key = setKey(exIdx, sIdx);
       const alreadyDone = !!activeProfile.completedSets[key];
       const exercise = activeWorkout.exercises[exIdx];
 
+      const repMatch = exercise.spec.match(/[×x]\s*(\d+)/i);
+      const reps = repMatch ? parseInt(repMatch[1], 10) : 10;
+
       updateActiveProfile((prev) => {
-        const nextSets = { ...prev.completedSets, [key]: !alreadyDone };
+        const nextSets = { ...prev.completedSets };
+        if (alreadyDone) {
+          delete nextSets[key];
+        } else {
+          nextSets[key] = true;
+        }
+
         const savedWeight = parseFloat(prev.savedWeights[exercise.name] || '0') || 0;
         const exerciseXp = 20 + Math.floor(savedWeight * 0.1);
         const finalXpChange = !alreadyDone ? exerciseXp : -exerciseXp;
@@ -132,56 +190,70 @@ export default function WorkoutScreen({
         } else if (finalAttrXp < 0) finalAttrXp = 0;
         nextAttrXp[category] = finalAttrXp;
 
-        return {
+        let nextProfile: CharacterProfile = {
           ...prev,
           xp: Math.max(0, (prev.xp || 0) + finalXpChange),
           completedSets: nextSets,
-          totalReps:
-            (prev.totalReps || 0) +
-            (() => {
-              const m = exercise.spec.match(/[×x]\s*(\d+)/i);
-              const reps = m ? parseInt(m[1], 10) : 10;
-              return !alreadyDone ? reps : -reps;
-            })(),
+          totalReps: Math.max(0, (prev.totalReps || 0) + (!alreadyDone ? reps : -reps)),
           attrXp: nextAttrXp,
           attributes: nextAttributes,
         };
+
+        // Auto-log the session on the calendar once every set is in.
+        const doneCount = Object.entries(nextSets).filter(
+          ([k, done]) => done && k.startsWith(dayDateKey)
+        ).length;
+        if (!alreadyDone && doneCount >= totalSets) {
+          nextProfile = withWorkoutLogged(nextProfile, dayDateKey, currentDay, totalSets);
+        }
+
+        return nextProfile;
       });
 
       if (!alreadyDone) {
         triggerToast('Set logged · Rest timer started');
-        setTimerMax(90);
-        setTimerRemaining(90);
-        setTimerRunning(true);
+        startRestTimer(90);
 
-        const newCompleted =
-          Object.keys({ ...activeProfile.completedSets, [key]: true }).filter((k) =>
-            k.startsWith(currentDay)
-          ).length + (alreadyDone ? 0 : 1);
-
-        if (newCompleted >= totalSets) {
+        if (completedSetsCount + 1 >= totalSets) {
           setTimeout(() => setShowCelebration(true), 400);
         }
       }
     },
     [
       programStarted,
+      isFutureDay,
       currentDay,
+      dayDateKey,
+      setKey,
       activeProfile.completedSets,
       activeWorkout,
       updateActiveProfile,
       triggerToast,
-      setTimerMax,
-      setTimerRemaining,
-      setTimerRunning,
+      startRestTimer,
+      completedSetsCount,
       totalSets,
     ]
   );
 
   const logAllRemaining = () => {
-    if (!programStarted) return;
+    if (!guardLogging()) return;
 
-    let loggedCount = 0;
+    // Compute what's left up-front (outside the state updater) so counting is
+    // deterministic and StrictMode-safe.
+    const remaining: { exIdx: number; sIdx: number }[] = [];
+    activeWorkout.exercises?.forEach((exercise, exIdx) => {
+      for (let sIdx = 0; sIdx < exercise.sets; sIdx++) {
+        if (!activeProfile.completedSets[setKey(exIdx, sIdx)]) {
+          remaining.push({ exIdx, sIdx });
+        }
+      }
+    });
+
+    if (remaining.length === 0) {
+      triggerToast('All sets already logged');
+      return;
+    }
+
     updateActiveProfile((prev) => {
       const nextSets = { ...prev.completedSets };
       let xpChange = 0;
@@ -189,51 +261,39 @@ export default function WorkoutScreen({
       const nextAttrXp = { ...prev.attrXp };
       const nextAttributes = { ...prev.attributes };
 
-      activeWorkout.exercises?.forEach((exercise, exIdx) => {
-        for (let sIdx = 0; sIdx < exercise.sets; sIdx++) {
-          const key = `${currentDay}-${exIdx}-${sIdx}`;
-          if (nextSets[key]) continue;
+      remaining.forEach(({ exIdx, sIdx }) => {
+        const exercise = activeWorkout.exercises[exIdx];
+        nextSets[setKey(exIdx, sIdx)] = true;
 
-          nextSets[key] = true;
-          loggedCount += 1;
+        const savedWeight = parseFloat(prev.savedWeights[exercise.name] || '0') || 0;
+        xpChange += 20 + Math.floor(savedWeight * 0.1);
 
-          const savedWeight = parseFloat(prev.savedWeights[exercise.name] || '0') || 0;
-          xpChange += 20 + Math.floor(savedWeight * 0.1);
+        const repMatch = exercise.spec.match(/[×x]\s*(\d+)/i);
+        repsChange += repMatch ? parseInt(repMatch[1], 10) : 10;
 
-          const repMatch = exercise.spec.match(/[×x]\s*(\d+)/i);
-          repsChange += repMatch ? parseInt(repMatch[1], 10) : 10;
-
-          const category = exercise.category;
-          let attrXp = (nextAttrXp[category] || 0) + 10;
-          if (attrXp >= 100) {
-            attrXp -= 100;
-            nextAttributes[category] = (nextAttributes[category] || 1) + 1;
-          }
-          nextAttrXp[category] = attrXp;
+        const category = exercise.category;
+        let attrXp = (nextAttrXp[category] || 0) + 10;
+        if (attrXp >= 100) {
+          attrXp -= 100;
+          nextAttributes[category] = (nextAttributes[category] || 1) + 1;
         }
+        nextAttrXp[category] = attrXp;
       });
 
-      if (loggedCount === 0) return prev;
-
-      return {
+      const nextProfile: CharacterProfile = {
         ...prev,
         completedSets: nextSets,
         xp: Math.max(0, (prev.xp || 0) + xpChange),
-        totalReps: (prev.totalReps || 0) + repsChange,
+        totalReps: Math.max(0, (prev.totalReps || 0) + repsChange),
         attrXp: nextAttrXp,
         attributes: nextAttributes,
       };
+
+      return withWorkoutLogged(nextProfile, dayDateKey, currentDay, totalSets);
     });
 
-    if (loggedCount > 0) {
-      triggerToast(`Logged ${loggedCount} sets`);
-      setTimerMax(90);
-      setTimerRemaining(90);
-      setTimerRunning(true);
-      setTimeout(() => setShowCelebration(true), 400);
-    } else {
-      triggerToast('All sets already logged');
-    }
+    triggerToast(`Logged ${remaining.length} sets`);
+    setTimeout(() => setShowCelebration(true), 400);
   };
 
   return (
@@ -246,6 +306,20 @@ export default function WorkoutScreen({
               <p className="text-sm font-bold text-amber-400">Preview mode</p>
               <p className="text-[12px] text-zinc-400">
                 Starts in {daysUntilStart} day{daysUntilStart !== 1 ? 's' : ''} — browse the plan now
+              </p>
+            </div>
+          </div>
+        </PremiumCard>
+      )}
+
+      {programStarted && isFutureDay && (
+        <PremiumCard variant="gradient" padding="md" className="border-amber-500/20">
+          <div className="flex items-center gap-3">
+            <Calendar size={18} className="text-amber-400 shrink-0" />
+            <div>
+              <p className="text-sm font-bold text-amber-400">Upcoming session</p>
+              <p className="text-[12px] text-zinc-400">
+                Preview now — logging opens on {currentDay}
               </p>
             </div>
           </div>
@@ -360,7 +434,7 @@ export default function WorkoutScreen({
       <div className="space-y-3">
         {activeWorkout.exercises?.map((ex, exIdx) => {
           const setsDone = Array.from({ length: ex.sets }).filter(
-            (_, sIdx) => activeProfile.completedSets[`${currentDay}-${exIdx}-${sIdx}`]
+            (_, sIdx) => activeProfile.completedSets[setKey(exIdx, sIdx)]
           ).length;
 
           return (
@@ -388,7 +462,7 @@ export default function WorkoutScreen({
                 })
               }
               isSetDone={(sIdx) =>
-                !!activeProfile.completedSets[`${currentDay}-${exIdx}-${sIdx}`]
+                !!activeProfile.completedSets[setKey(exIdx, sIdx)]
               }
             />
             </div>
@@ -426,7 +500,7 @@ export default function WorkoutScreen({
       {/* Sticky primary actions */}
       <div className="fixed bottom-[72px] left-0 right-0 z-40 px-4 pb-2 pointer-events-none">
         <div className="max-w-4xl mx-auto flex gap-2 pointer-events-auto">
-          {programStarted && !isComplete && (
+          {programStarted && !isFutureDay && !isComplete && (
             <Button
               variant="secondary"
               size="md"
@@ -458,7 +532,10 @@ export default function WorkoutScreen({
         onClose={() => setShowCelebration(false)}
         primaryAction={{
           label: 'View Progress',
-          onClick: () => setShowCelebration(false),
+          onClick: () => {
+            setShowCelebration(false);
+            onViewProgress();
+          },
         }}
       />
     </div>

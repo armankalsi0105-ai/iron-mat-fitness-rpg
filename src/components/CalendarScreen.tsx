@@ -2,6 +2,7 @@ import React from 'react';
 import { Calendar, Trophy, Flame, Check } from 'lucide-react';
 import { motion } from 'motion/react';
 import { CharacterProfile } from '../types';
+import { WORKOUTS } from '../data';
 import PremiumCard from './ui/PremiumCard';
 import SectionHeader from './ui/SectionHeader';
 import ProgressRing from './ui/ProgressRing';
@@ -79,7 +80,7 @@ export default function CalendarScreen({
   };
 
   const loggedCount = completedWorkouts.length;
-  const consistencyRate = Math.round((loggedCount / totalDays) * 100);
+  const consistencyRate = Math.min(100, Math.round((loggedCount / totalDays) * 100));
   const programStartLabel = getProgramStartDate().toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
@@ -137,7 +138,7 @@ export default function CalendarScreen({
               (cw) => cw.date === dayDateKey || cw.date === legacyDayKey
             );
             const isLoggable = canLogProgramDay(idx);
-            const isRestCycle = (idx + 1) % 7 === 0;
+            const isRestCycle = WORKOUTS[getDayNameForProgramDay(idx)]?.tag === 'REST';
             const isFutureDay = !isLoggable && !isCompleted;
 
             return (

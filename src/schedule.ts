@@ -73,6 +73,25 @@ export function getDayNameForDate(date: Date): DayOfWeek {
   return DAYS_OF_WEEK[date.getDay()];
 }
 
+/** Start of the current week (Sunday) for a given date. */
+export function getWeekStart(date: Date = new Date()): Date {
+  const d = startOfDay(date);
+  d.setDate(d.getDate() - d.getDay());
+  return d;
+}
+
+/** The concrete date this weekday falls on within the current week. */
+export function getDateForWeekday(dayName: DayOfWeek, now: Date = new Date()): Date {
+  const idx = DAYS_OF_WEEK.indexOf(dayName);
+  const date = getWeekStart(now);
+  date.setDate(date.getDate() + Math.max(0, idx));
+  return date;
+}
+
+export function getDateKeyForWeekday(dayName: DayOfWeek, now: Date = new Date()): string {
+  return toDateKey(getDateForWeekday(dayName, now));
+}
+
 /** Default workout tab: today once the program has started, otherwise day 1. */
 export function getDefaultWorkoutDayName(now: Date = new Date()): DayOfWeek {
   if (hasProgramStarted(now)) {

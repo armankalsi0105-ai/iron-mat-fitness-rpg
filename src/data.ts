@@ -160,6 +160,40 @@ export const WARM_UPS: Record<string, WarmUpProtocol> = {
   }
 };
 
+export interface RitualDef {
+  id: string;
+  name: string;
+  description: string;
+  icon: string; // Lucide icon name
+}
+
+export const DAILY_RITUALS: RitualDef[] = [
+  {
+    id: "hydration",
+    name: "Hydration",
+    description: "Drink 3L+ of water today",
+    icon: "Droplets"
+  },
+  {
+    id: "sleep",
+    name: "Sleep Protocol",
+    description: "7–9 hours of restful sleep",
+    icon: "Moon"
+  },
+  {
+    id: "mindfulness",
+    name: "Mind Stillness",
+    description: "10 min of focused breathing",
+    icon: "Brain"
+  },
+  {
+    id: "nutrition",
+    name: "Clean Fuel",
+    description: "High-protein whole-food meals",
+    icon: "Apple"
+  }
+];
+
 export interface AchievementDef {
   id: string;
   name: string;

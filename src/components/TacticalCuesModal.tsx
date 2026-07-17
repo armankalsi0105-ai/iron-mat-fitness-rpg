@@ -19,7 +19,8 @@ export default function TacticalCuesModal({ exerciseName, category, isOpen, onCl
     if (isOpen && exerciseName) {
       fetchTips();
     }
-  }, [isOpen, exerciseName]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, exerciseName, category]);
 
   const fetchTips = async () => {
     setLoading(true);
@@ -75,8 +76,10 @@ export default function TacticalCuesModal({ exerciseName, category, isOpen, onCl
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={onClose}
-                  className="p-1 rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors"
+                  aria-label="Close form cues"
+                  className="p-2.5 touch-target rounded-full bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-white transition-colors cursor-pointer"
                 >
                   <X size={16} />
                 </button>

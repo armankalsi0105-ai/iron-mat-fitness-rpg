@@ -59,10 +59,11 @@ export default function AchievementUnlock({
                   {name}
                 </h2>
                 <p className="text-[var(--text-body)] text-zinc-400 mt-1">{description}</p>
+                <p className="text-[11px] font-bold text-amber-400 mt-2">+100 XP earned</p>
               </div>
             </div>
             <Button fullWidth className="mt-5" onClick={onClose}>
-              Claim +100 XP
+              Keep Grinding
             </Button>
           </motion.div>
         </>
