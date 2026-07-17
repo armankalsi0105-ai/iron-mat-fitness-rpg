@@ -33,7 +33,6 @@ interface ProgressScreenProps {
     metric: 'gripRating' | 'conditioningRating' | 'pullupsRating' | 'deadhangsRating' | 'farmercarriesRating',
     value: number
   ) => void;
-  readinessScore: number;
 }
 
 export default function ProgressScreen({
@@ -89,8 +88,9 @@ export default function ProgressScreen({
   };
 
   const unlockedCount = activeProfile.achievements?.length || 0;
-  const consistencyRate = Math.round(
-    ((activeProfile.completedWorkouts?.length || 0) / 28) * 100
+  const consistencyRate = Math.min(
+    100,
+    Math.round(((activeProfile.completedWorkouts?.length || 0) / 28) * 100)
   );
 
   return (

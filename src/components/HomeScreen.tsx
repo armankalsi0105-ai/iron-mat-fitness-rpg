@@ -1,11 +1,11 @@
 import React, { useState, useMemo } from 'react';
 import {
   Trophy, Sparkles, MessageSquare, Send, Play, ChevronRight,
-  Activity, Target, Zap, Calendar
+  Activity, Target, Zap, Calendar, Check, Droplets, Moon, Brain, Apple, HeartPulse,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { CharacterProfile } from '../types';
-import { ACHIEVEMENTS } from '../data';
+import { ACHIEVEMENTS, DAILY_RITUALS } from '../data';
 import PremiumCard from './ui/PremiumCard';
 import ProgressRing from './ui/ProgressRing';
 import StreakCard from './ui/StreakCard';
@@ -18,6 +18,7 @@ import {
   getNextAchievement,
   getReadinessFeedback,
   getRitualRecoveryBoost,
+  getRitualKey,
 } from '../lib/homeUtils';
 import { getWeeklyTrainingScore, getDashboardScores } from '../lib/athleteMetrics';
 import ScoreRing from './ui/ScoreRing';
@@ -40,9 +41,7 @@ interface HomeScreenProps {
   coachInput: string;
   setCoachInput: (val: string) => void;
   coachHistory: { role: 'user' | 'assistant'; text: string }[];
-  setCoachHistory: React.Dispatch<React.SetStateAction<{ role: 'user' | 'assistant'; text: string }[]>>;
   coachLoading: boolean;
-  setCoachLoading: (val: boolean) => void;
   handleSendCoachMessage: () => Promise<void>;
   getBadgeIconComponent: (icon: string, size?: number) => React.ReactNode;
 }
@@ -178,7 +177,7 @@ export default function HomeScreen({
           <p className="text-[var(--text-body)] text-zinc-400 leading-relaxed max-w-md">
             {programStarted
               ? 'Your session is loaded and ready. One tap to start logging sets.'
-              : 'Preview tomorrow\'s Day 1 workout and dial in your warm-up before launch.'}
+              : 'Preview the Day 1 workout and dial in your warm-up before launch.'}
           </p>
         </div>
       </PremiumCard>
@@ -209,8 +208,62 @@ export default function HomeScreen({
         />
         <div className="grid grid-cols-3 gap-2 justify-items-center">
           <ScoreRing score={adjustedReadiness} label="Recovery" size={64} />
-          <ScoreRing score={weeklyTrainingScore} label="Training" size={64} trend={5} />
-          <ScoreRing score={dashboardScores.wrestling} label="Wrestling" size={64} trend={3} />
+          <ScoreRing score={weeklyTrainingScore} label="Training" size={64} />
+          <ScoreRing score={dashboardScores.wrestling} label="Wrestling" size={64} />
+        </div>
+      </PremiumCard>
+
+      {/* ── Daily Recovery Rituals ── */}
+      <PremiumCard variant="default" padding="md">
+        <SectionHeader
+          title="Daily Rituals"
+          subtitle="Recovery habits · boosts readiness"
+          icon={HeartPulse}
+          className="mb-3"
+        />
+        <div className="grid grid-cols-2 gap-2">
+          {DAILY_RITUALS.map((ritual) => {
+            const key = getRitualKey(ritual.id);
+            const done = !!activeProfile.dailyRituals?.[key];
+            const RitualIcon =
+              ritual.icon === 'Droplets' ? Droplets :
+              ritual.icon === 'Moon' ? Moon :
+              ritual.icon === 'Brain' ? Brain : Apple;
+            return (
+              <button
+                key={ritual.id}
+                type="button"
+                onClick={() => {
+                  updateActiveProfile((prev) => ({
+                    ...prev,
+                    dailyRituals: { ...(prev.dailyRituals || {}), [key]: !done },
+                    xp: Math.max(0, (prev.xp || 0) + (!done ? 5 : -5)),
+                  }));
+                  if (!done) triggerToast(`${ritual.name} logged · +5 XP`);
+                }}
+                className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition cursor-pointer touch-target min-h-[56px] ${
+                  done
+                    ? 'bg-emerald-500/10 border-emerald-500/30'
+                    : 'bg-black/30 border-white/[0.06] hover:border-white/[0.12]'
+                }`}
+                aria-pressed={done}
+              >
+                <span
+                  className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                    done ? 'bg-emerald-500 text-black' : 'bg-zinc-900 border border-white/[0.08] text-zinc-400'
+                  }`}
+                >
+                  {done ? <Check size={15} strokeWidth={3} /> : <RitualIcon size={14} />}
+                </span>
+                <span className="min-w-0">
+                  <span className={`block text-[12px] font-bold leading-tight ${done ? 'text-emerald-300' : 'text-white'}`}>
+                    {ritual.name}
+                  </span>
+                  <span className="block text-[10px] text-zinc-500 truncate">{ritual.description}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </PremiumCard>
 

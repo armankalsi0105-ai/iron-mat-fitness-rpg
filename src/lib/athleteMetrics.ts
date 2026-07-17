@@ -1,6 +1,6 @@
 import { CharacterProfile } from '../types';
-import { getWeeklyProgress, getWeekDayNamesForDate } from './homeUtils';
-import { computeProgramStreak, DayOfWeek } from '../schedule';
+import { getWeeklyProgress } from './homeUtils';
+import { computeProgramStreak, getWeekStart, toDateKey } from '../schedule';
 
 export const WRESTLING_PHASES = [
   'Off Season',
@@ -55,10 +55,16 @@ export function computeTrainingScore(
       ? (weekly.completedCount / weekly.plannedCount) * 100
       : 0;
 
-  const weekDayNames = new Set(getWeekDayNamesForDate(now));
-  const setsThisWeek = Object.entries(profile.completedSets || {}).filter(
-    ([key, done]) => done && weekDayNames.has(key.split('-')[0] as DayOfWeek)
-  ).length;
+  // Set keys are prefixed with the concrete YYYY-MM-DD date they were logged for.
+  const weekStart = getWeekStart(now);
+  const weekEnd = new Date(weekStart);
+  weekEnd.setDate(weekEnd.getDate() + 6);
+  const weekStartKey = toDateKey(weekStart);
+  const weekEndKey = toDateKey(weekEnd);
+  const setsThisWeek = Object.entries(profile.completedSets || {}).filter(([key, done]) => {
+    const dateKey = key.slice(0, 10);
+    return done && dateKey >= weekStartKey && dateKey <= weekEndKey;
+  }).length;
   const setsPct = Math.min(100, setsThisWeek * 4);
 
   return Math.round(sessionPct * 0.65 + setsPct * 0.35);

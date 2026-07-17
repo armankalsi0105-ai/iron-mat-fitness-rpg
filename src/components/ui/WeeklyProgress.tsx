@@ -60,7 +60,7 @@ export default function WeeklyProgress({ data, programStarted }: WeeklyProgressP
 
       {!programStarted && (
         <p className="text-[11px] text-zinc-500 mt-4 text-center italic">
-          Program preview — your first session unlocks tomorrow
+          Program preview — logging opens on Day 1
         </p>
       )}
     </PremiumCard>

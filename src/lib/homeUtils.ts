@@ -1,13 +1,12 @@
 import { CharacterProfile } from '../types';
-import { ACHIEVEMENTS } from '../data';
+import { ACHIEVEMENTS, DAILY_RITUALS } from '../data';
 import { WORKOUTS } from '../data';
 import {
   DAYS_OF_WEEK,
-  DayOfWeek,
   computeProgramStreak,
   getCompletedDateKeys,
-  getDayNameForDate,
   getProgramStartDate,
+  getWeekStart,
   hasProgramStarted,
   startOfDay,
   toDateKey,
@@ -22,8 +21,11 @@ export function getTimeAwareGreeting(now: Date = new Date()): string {
 
 export function formatDisplayName(name: string): string {
   if (!name) return 'Athlete';
-  const lower = name.toLowerCase();
-  return lower.charAt(0).toUpperCase() + lower.slice(1);
+  return name
+    .toLowerCase()
+    .split(/([\s-])/)
+    .map((part) => (part.length > 0 ? part.charAt(0).toUpperCase() + part.slice(1) : part))
+    .join('');
 }
 
 export type DayStatus = 'completed' | 'today' | 'planned' | 'rest' | 'upcoming' | 'preview';
@@ -41,22 +43,6 @@ export interface WeeklyProgressData {
   completedCount: number;
   plannedCount: number;
   weekLabel: string;
-}
-
-function getWeekStart(date: Date): Date {
-  const d = startOfDay(date);
-  const day = d.getDay();
-  d.setDate(d.getDate() - day);
-  return d;
-}
-
-export function getWeekDayNamesForDate(now: Date = new Date()): DayOfWeek[] {
-  const weekStart = getWeekStart(now);
-  return DAYS_OF_WEEK.map((_, i) => {
-    const date = new Date(weekStart);
-    date.setDate(date.getDate() + i);
-    return getDayNameForDate(date);
-  });
 }
 
 export function getWeeklyProgress(
@@ -193,9 +179,13 @@ export function getReadinessFeedback(score: number): {
   };
 }
 
-export function getRitualRecoveryBoost(profile: CharacterProfile): number {
+/** Storage key for a ritual's checkbox, scoped to a calendar day so it resets daily. */
+export function getRitualKey(ritualId: string, now: Date = new Date()): string {
+  return `${toDateKey(startOfDay(now))}:${ritualId}`;
+}
+
+export function getRitualRecoveryBoost(profile: CharacterProfile, now: Date = new Date()): number {
   const rituals = profile.dailyRituals || {};
-  const total = 4;
-  const done = Object.values(rituals).filter(Boolean).length;
-  return Math.round((done / total) * 12);
+  const done = DAILY_RITUALS.filter((r) => rituals[getRitualKey(r.id, now)]).length;
+  return Math.round((done / DAILY_RITUALS.length) * 12);
 }

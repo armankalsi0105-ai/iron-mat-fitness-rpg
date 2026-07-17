@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   User, Sparkles, Settings, Database, Moon, Shield, Award, Upload,
 } from 'lucide-react';
@@ -30,10 +30,29 @@ export default function ProfileScreen({
   const [name, setName] = useState(activeProfile.name);
   const [age, setAge] = useState(activeProfile.age || 16);
   const [height, setHeight] = useState(activeProfile.height || "5'9\"");
-  const [weight, setWeight] = useState(activeProfile.weight || 145);
+  const [weight, setWeight] = useState(activeProfile.weight || 145); // always stored in lbs
   const [sport, setSport] = useState(activeProfile.sport || 'Wrestling');
   const [goals, setGoals] = useState(activeProfile.goals || '');
   const [lbsUnit, setLbsUnit] = useState(true);
+
+  // Re-sync the form when the athlete switches profiles in the ledger.
+  useEffect(() => {
+    setName(activeProfile.name);
+    setAge(activeProfile.age || 16);
+    setHeight(activeProfile.height || "5'9\"");
+    setWeight(activeProfile.weight || 145);
+    setSport(activeProfile.sport || 'Wrestling');
+    setGoals(activeProfile.goals || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProfile.id]);
+
+  const LBS_PER_KG = 2.20462;
+  const displayWeight = lbsUnit ? weight : Math.round((weight / LBS_PER_KG) * 10) / 10;
+  const handleWeightInput = (raw: string) => {
+    const val = parseFloat(raw);
+    if (isNaN(val)) return;
+    setWeight(lbsUnit ? val : Math.round(val * LBS_PER_KG));
+  };
 
   const wrestlingScore = useMemo(
     () => computeWrestlingPerformanceScore(activeProfile),
@@ -202,8 +221,9 @@ export default function ProfileScreen({
             </span>
             <input
               type="number"
-              value={weight}
-              onChange={(e) => setWeight(parseInt(e.target.value, 10) || 145)}
+              step={lbsUnit ? 1 : 0.1}
+              value={displayWeight}
+              onChange={(e) => handleWeightInput(e.target.value)}
               className="w-full bg-black/40 border border-white/[0.08] rounded-xl px-3 py-3 text-sm text-white min-h-[44px] focus:outline-none focus:border-amber-500/50"
             />
           </label>

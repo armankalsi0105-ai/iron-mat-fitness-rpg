@@ -1,13 +1,12 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  Dumbbell, Flame, RotateCcw, Play, Pause, ChevronRight, TrendingUp, Award, ShieldAlert,
-  Zap, Trophy, Target, ChevronLeft, Activity, UserPlus, Users, Trash2, Edit3, Check, CheckSquare, Sparkles, MessageSquare, Volume2,
-  Droplets, Moon, Brain, Apple, BookOpen, Info, Search, Home, Calendar, Sliders, Send, User
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import {
+  Dumbbell, Flame, RotateCcw, Play, Pause, ShieldAlert,
+  Zap, Trophy, Award, Target, Activity, Users, Trash2, X,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
-import { CharacterProfile, Exercise, WorkoutDay } from './types';
-import { WORKOUTS, QUOTES, RANKS, DEFAULT_AVATARS, WARM_UPS, ACHIEVEMENTS, WarmUpMove, WarmUpProtocol } from './data';
-import { getDefaultWorkoutDayName, hasProgramStarted, getDaysUntilProgramStart, toDateKey, computeProgramStreak } from './schedule';
+import { CharacterProfile } from './types';
+import { WORKOUTS, QUOTES, RANKS, DEFAULT_AVATARS, ACHIEVEMENTS } from './data';
+import { getDefaultWorkoutDayName, hasProgramStarted, getDaysUntilProgramStart, toDateKey, computeProgramStreak, getWeekStart } from './schedule';
 import { computeReadinessScore } from './lib/athleteMetrics';
 import TacticalCuesModal from './components/TacticalCuesModal';
 import AvatarCreator from './components/AvatarCreator';
@@ -20,49 +19,6 @@ import CalendarScreen from './components/CalendarScreen';
 import ProfileScreen from './components/ProfileScreen';
 import BottomNav, { TabId } from './components/ui/BottomNav';
 import AchievementUnlock from './components/ui/AchievementUnlock';
-
-const DEFAULT_RITUALS = [
-  {
-    name: "Hydration Recovery",
-    description: "Hydrate body with 3L+ of pure water",
-    icon: <Droplets size={14} />
-  },
-  {
-    name: "Sleep Protocol",
-    description: "7-9 hours of deep restful sleep",
-    icon: <Moon size={14} />
-  },
-  {
-    name: "Mind Stillness",
-    description: "10 min focused meditation/breathing",
-    icon: <Brain size={14} />
-  },
-  {
-    name: "Nutrition Intake",
-    description: "Consume clean high-protein meals",
-    icon: <Apple size={14} />
-  }
-];
-
-function parseRepsFromSpec(spec: string): number {
-  try {
-    const cleanSpec = spec.toLowerCase().replace(/\s/g, '');
-    if (cleanSpec.includes('maxtime') || cleanSpec.includes('failure')) {
-      return 12; // default high index reps
-    }
-    const parts = cleanSpec.split(/[×*x]/);
-    if (parts.length >= 2) {
-      const repsPart = parts[1];
-      const numMatch = repsPart.match(/^(\d+)/);
-      if (numMatch) {
-        return parseInt(numMatch[1], 10);
-      }
-    }
-  } catch (e) {
-    console.error("Failed to parse spec reps, using default 10", e);
-  }
-  return 10; // default safe fallback reps
-}
 
 function getBadgeIconComponent(iconName: string, size = 11) {
   switch (iconName) {
@@ -116,10 +72,10 @@ export default function App() {
       lastActiveDate: "",
       warmupsCompleted: 0,
       personalBests: {
-        "Bench Press": 135,
-        "Squat": 185,
-        "Deadlift": 225,
-        "Overhead Press": 95,
+        "Bench Press": 0,
+        "Squat": 0,
+        "Deadlift": 0,
+        "Overhead Press": 0,
         "Pull-Ups": 0
       },
       age: 16,
@@ -149,7 +105,11 @@ export default function App() {
 
   // Keep local storage in perfect synchronization
   useEffect(() => {
-    localStorage.setItem('iron_mat_vault_v3', JSON.stringify(vault));
+    try {
+      localStorage.setItem('iron_mat_vault_v3', JSON.stringify(vault));
+    } catch (e) {
+      console.error("Failed persisting athlete vault (storage quota?)", e);
+    }
   }, [vault]);
 
   // Current active profile helper
@@ -179,12 +139,30 @@ export default function App() {
     }
     if (!nextProfile.personalBests) {
       nextProfile.personalBests = {
-        "Bench Press": 135,
-        "Squat": 185,
-        "Deadlift": 225,
-        "Overhead Press": 95,
+        "Bench Press": 0,
+        "Squat": 0,
+        "Deadlift": 0,
+        "Overhead Press": 0,
         "Pull-Ups": 0
       };
+      mutated = true;
+    }
+
+    // Prune set logs from previous weeks (and legacy weekday-only keys) so each
+    // week starts with a fresh workout board.
+    const weekStartKey = toDateKey(getWeekStart());
+    const prunedSets: Record<string, boolean> = {};
+    let setsPruned = false;
+    Object.entries(nextProfile.completedSets || {}).forEach(([key, done]) => {
+      const dateKey = key.slice(0, 10);
+      if (done && /^\d{4}-\d{2}-\d{2}$/.test(dateKey) && dateKey >= weekStartKey) {
+        prunedSets[key] = true;
+      } else {
+        setsPruned = true;
+      }
+    });
+    if (setsPruned) {
+      nextProfile.completedSets = prunedSets;
       mutated = true;
     }
 
@@ -277,12 +255,11 @@ export default function App() {
   const [timerMax, setTimerMax] = useState(90); // default rest 90s
   const [timerRemaining, setTimerRemaining] = useState(90);
   const [timerRunning, setTimerRunning] = useState(false);
+  const [timerVisible, setTimerVisible] = useState(false);
 
   // Warmup protocol checkboxes
   const [checkedWarmups, setCheckedWarmups] = useState<Record<string, boolean>>({});
   const [isWarmupOpen, setIsWarmupOpen] = useState(true);
-  const [warmupTimerActive, setWarmupTimerActive] = useState(false);
-  const [warmupTimeRemaining, setWarmupTimeRemaining] = useState(300);
 
   // Sound play helper (using synthesized Web Audio buzzer alerts so we don't have broken public assets!)
   const playRestAlertAudio = () => {
@@ -319,6 +296,7 @@ export default function App() {
       setTimerRemaining((prev) => {
         if (prev <= 1) {
           setTimerRunning(false);
+          setTimerVisible(false);
           playRestAlertAudio();
           return timerMax;
         }
@@ -328,6 +306,13 @@ export default function App() {
 
     return () => clearInterval(ticker);
   }, [timerRunning, timerMax]);
+
+  const startRestTimer = useCallback((seconds: number = 90) => {
+    setTimerMax(seconds);
+    setTimerRemaining(seconds);
+    setTimerRunning(true);
+    setTimerVisible(true);
+  }, []);
 
   // Combat Rhythm Synth state & refs (Browser-synthesized sub-beats)
   const [isSynthRunning, setIsSynthRunning] = useState<boolean>(false);
@@ -444,81 +429,116 @@ export default function App() {
     setPendingAchievement(null);
   };
 
-  // Safely mutate profile data
-  const updateActiveProfile = (updater: (prev: CharacterProfile) => CharacterProfile) => {
-    setVault(prev => {
-      const profilesCopy = prev.profiles.map(p => {
-        if (p.id === prev.currentProfileId) {
-          const nextProfile = updater(p);
-          
-          // Verify and trigger unlockable achievements
-          const unlockedSet = new Set(nextProfile.achievements || []);
-          ACHIEVEMENTS.forEach(ach => {
-            if (unlockedSet.has(ach.id)) return;
-            
-            let qualifies = false;
-            if (ach.milestoneType === "reps" && (nextProfile.totalReps || 0) >= ach.targetValue) {
-              qualifies = true;
-            } else if (ach.milestoneType === "level" && nextProfile.level >= ach.targetValue) {
-              qualifies = true;
-            } else if (ach.milestoneType === "streak") {
-              const streak = computeProgramStreak(nextProfile.completedWorkouts);
-              if (streak >= ach.targetValue) {
-                qualifies = true;
-              }
-            } else if (ach.milestoneType === "warmups" && (nextProfile.warmupsCompleted || 0) >= ach.targetValue) {
-              qualifies = true;
-            } else if (ach.milestoneType === "weight") {
-              const pbMax = Math.max(0, ...Object.values(nextProfile.personalBests || {}));
-              const loggedMax = Math.max(
-                0,
-                ...Object.values(nextProfile.savedWeights || {}).map(w => parseFloat(w) || 0)
-              );
-              if (Math.max(pbMax, loggedMax) >= ach.targetValue) {
-                qualifies = true;
-              }
-            }
+  /**
+   * Pure progression pass: applies level-ups and achievement unlocks with no
+   * side effects, so it is safe inside a React state updater (StrictMode may
+   * double-invoke updaters). Notifications are derived afterwards by diffing.
+   */
+  const applyProgression = useCallback((profile: CharacterProfile): CharacterProfile => {
+    let xp = profile.xp;
+    let level = profile.level;
+    let xpToNext = profile.xpToNext;
 
-            if (qualifies) {
-              unlockedSet.add(ach.id);
-              triggerToast(`🏆 ACHIEVEMENT UNLOCKED: "${ach.name}"! +100 XP`);
-              enqueueAchievement({
-                name: ach.name,
-                description: ach.description,
-                badgeColor: ach.badgeColor,
-              });
-              nextProfile.xp += 100;
-            }
-          });
+    const consumeLevelUps = () => {
+      while (xp >= xpToNext) {
+        xp -= xpToNext;
+        level++;
+        xpToNext = Math.floor(xpToNext * 1.25);
+      }
+    };
+    consumeLevelUps();
 
-          // Level up looping checker
-          let nextXp = nextProfile.xp;
-          let newLevel = nextProfile.level;
-          let nextXpLimit = nextProfile.xpToNext;
+    const unlockedSet = new Set(profile.achievements || []);
+    ACHIEVEMENTS.forEach(ach => {
+      if (unlockedSet.has(ach.id)) return;
 
-          while (nextXp >= nextXpLimit) {
-            nextXp -= nextXpLimit;
-            newLevel++;
-            nextXpLimit = Math.floor(nextXpLimit * 1.25);
-            triggerToast(`📈 RANK ELEVATION: Level ${newLevel} Athlete! 🔱`);
-          }
-
-          nextProfile.achievements = Array.from(unlockedSet);
-          nextProfile.xp = Math.max(0, nextXp);
-          nextProfile.level = newLevel;
-          nextProfile.xpToNext = nextXpLimit;
-
-          return nextProfile;
+      let qualifies = false;
+      switch (ach.milestoneType) {
+        case "reps":
+          qualifies = (profile.totalReps || 0) >= ach.targetValue;
+          break;
+        case "level":
+          qualifies = level >= ach.targetValue;
+          break;
+        case "streak":
+          qualifies = computeProgramStreak(profile.completedWorkouts) >= ach.targetValue;
+          break;
+        case "warmups":
+          qualifies = (profile.warmupsCompleted || 0) >= ach.targetValue;
+          break;
+        case "weight": {
+          const pbMax = Math.max(0, ...Object.values(profile.personalBests || {}));
+          const loggedMax = Math.max(
+            0,
+            ...Object.values(profile.savedWeights || {}).map(w => parseFloat(w) || 0)
+          );
+          qualifies = Math.max(pbMax, loggedMax) >= ach.targetValue;
+          break;
         }
-        return p;
-      });
+      }
 
-      return {
-        ...prev,
-        profiles: profilesCopy
-      };
+      if (qualifies) {
+        unlockedSet.add(ach.id);
+        xp += 100;
+      }
     });
-  };
+    consumeLevelUps();
+
+    return {
+      ...profile,
+      achievements: Array.from(unlockedSet),
+      xp: Math.max(0, xp),
+      level,
+      xpToNext,
+    };
+  }, []);
+
+  // Safely mutate profile data
+  const updateActiveProfile = useCallback((updater: (prev: CharacterProfile) => CharacterProfile) => {
+    setVault(prev => ({
+      ...prev,
+      profiles: prev.profiles.map(p =>
+        p.id === prev.currentProfileId ? applyProgression(updater(p)) : p
+      ),
+    }));
+  }, [applyProgression]);
+
+  // Fire achievement modals / level-up toasts by diffing committed state.
+  const progressionSeenRef = useRef<{ profileId: string; achievements: Set<string>; level: number } | null>(null);
+  useEffect(() => {
+    const seen = progressionSeenRef.current;
+    const currentAchievements = new Set(activeProfile.achievements || []);
+    const snapshot = {
+      profileId: activeProfile.id,
+      achievements: currentAchievements,
+      level: activeProfile.level,
+    };
+
+    // First render, or switching athletes: baseline without notifying.
+    if (!seen || seen.profileId !== activeProfile.id) {
+      progressionSeenRef.current = snapshot;
+      return;
+    }
+
+    currentAchievements.forEach(id => {
+      if (seen.achievements.has(id)) return;
+      const ach = ACHIEVEMENTS.find(a => a.id === id);
+      if (ach) {
+        enqueueAchievement({
+          name: ach.name,
+          description: ach.description,
+          badgeColor: ach.badgeColor,
+        });
+      }
+    });
+
+    if (activeProfile.level > seen.level) {
+      triggerToast(`📈 Rank up — Level ${activeProfile.level} athlete!`);
+    }
+
+    progressionSeenRef.current = snapshot;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeProfile.id, activeProfile.achievements, activeProfile.level]);
 
   const handleCreateProfile = (nameArg: string) => {
     const freshId = `athlete-${Date.now()}`;
@@ -541,10 +561,10 @@ export default function App() {
       lastActiveDate: "",
       warmupsCompleted: 0,
       personalBests: {
-        "Bench Press": 135,
-        "Squat": 185,
-        "Deadlift": 225,
-        "Overhead Press": 95,
+        "Bench Press": 0,
+        "Squat": 0,
+        "Deadlift": 0,
+        "Overhead Press": 0,
         "Pull-Ups": 0
       },
       age: 16,
@@ -822,9 +842,7 @@ export default function App() {
               coachInput={coachInput}
               setCoachInput={setCoachInput}
               coachHistory={coachHistory}
-              setCoachHistory={setCoachHistory}
               coachLoading={coachLoading}
-              setCoachLoading={setCoachLoading}
               handleSendCoachMessage={handleSendCoachMessage}
               getBadgeIconComponent={getBadgeIconComponent}
             />
@@ -842,23 +860,14 @@ export default function App() {
               setCheckedWarmups={setCheckedWarmups}
               isWarmupOpen={isWarmupOpen}
               setIsWarmupOpen={setIsWarmupOpen}
-              warmupTimerActive={warmupTimerActive}
-              setWarmupTimerActive={setWarmupTimerActive}
-              warmupTimeRemaining={warmupTimeRemaining}
-              setWarmupTimeRemaining={setWarmupTimeRemaining}
-              setTimerRemaining={setTimerRemaining}
-              setTimerMax={setTimerMax}
-              setTimerRunning={setTimerRunning}
+              startRestTimer={startRestTimer}
               isSynthRunning={isSynthRunning}
-              setIsSynthRunning={setIsSynthRunning}
               synthTrack={synthTrack}
               setSynthTrack={setSynthTrack}
-              synthVolume={synthVolume}
-              setSynthVolume={setSynthVolume}
               handleInitSynthAudio={() => startCombatSynth(synthTrack, synthVolume)}
               handleStopSynthAudio={stopCombatSynthNodes}
               setCuesModalState={setCuesModalState}
-              getBadgeIconComponent={getBadgeIconComponent}
+              onViewProgress={() => setActiveTab('progress')}
               programStarted={hasProgramStarted()}
               daysUntilStart={getDaysUntilProgramStart()}
             />
@@ -874,7 +883,6 @@ export default function App() {
               handleAddBodyWeight={handleAddBodyWeight}
               handleUpdateWrestlingPhase={handleUpdateWrestlingPhase}
               handleUpdateWrestlingRating={handleUpdateWrestlingRating}
-              readinessScore={readinessScore}
             />
           )}
 
@@ -899,7 +907,7 @@ export default function App() {
       </div>
 
       {/* FLOATING REST TIMER OVERLAY / METRICS MINI HUD */}
-      {timerRunning && (
+      {timerVisible && (
         <div className="fixed bottom-24 right-4 z-50 bg-zinc-950/95 border border-amber-500/40 rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-md">
           <div className="relative h-9 w-9 flex items-center justify-center">
             {/* SVG Progress Circle behind */}
@@ -926,19 +934,31 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setTimerRunning(!timerRunning)}
-              className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
+              aria-label={timerRunning ? "Pause rest timer" : "Resume rest timer"}
             >
               {timerRunning ? <Pause size={12} /> : <Play size={12} />}
             </button>
             <button
               onClick={() => {
                 setTimerRemaining(timerMax);
-                setTimerRunning(false);
-                triggerToast("Rest timer reset");
+                setTimerRunning(true);
+                triggerToast("Rest timer restarted");
               }}
-              className="text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
+              aria-label="Restart rest timer"
             >
               <RotateCcw size={12} />
+            </button>
+            <button
+              onClick={() => {
+                setTimerRunning(false);
+                setTimerVisible(false);
+              }}
+              className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
+              aria-label="Dismiss rest timer"
+            >
+              <X size={12} />
             </button>
           </div>
         </div>

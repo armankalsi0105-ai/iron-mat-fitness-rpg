@@ -272,6 +272,59 @@ app.post("/api/ai/avatar", async (req, res: any) => {
   }
 });
 
+// Offline coach replies so the app stays useful without a Gemini key / quota.
+function getFallbackCoachReply(message: string): string {
+  const normalized = (message || "").toLowerCase();
+
+  if (/protein|nutrition|eat|meal|diet|calorie/.test(normalized)) {
+    return `**Fuel Plan (offline coach)**
+
+- Aim for roughly 0.7–1g of protein per lb of body weight daily from whole foods: eggs, chicken, Greek yogurt, milk, beans.
+- Eat a balanced meal with carbs + protein within 2 hours after training.
+- Hydrate: 3L+ of water on training days.
+
+*Never crash-cut calories or shed water weight for a weigh-in — talk to your coach about safe weight-class management.*`;
+  }
+
+  if (/grip|forearm|hang/.test(normalized)) {
+    return `**Grip Endurance (offline coach)**
+
+- Dead hangs: 3 sets, build toward 60s. Keep shoulders active.
+- Farmer carries: heavy but controlled, 3 × 30s walks.
+- Towel pull-ups or towel hangs once a week for wrestling-specific grip.
+
+*Progress slowly — tendons adapt slower than muscles.*`;
+  }
+
+  if (/takedown|double.?leg|single.?leg|shot/.test(normalized)) {
+    return `**Takedown Power (offline coach)**
+
+- Explosive leg drive: jump squats and walking lunges build your shot.
+- Drill penetration steps with perfect posture before adding speed.
+- Keep your head up and back flat on entries — never reach with a bent spine.
+
+*Technique first, speed second, strength third.*`;
+  }
+
+  if (/sleep|recover|rest|sore/.test(normalized)) {
+    return `**Recovery Protocol (offline coach)**
+
+- 8–9 hours of sleep is where growth actually happens.
+- Light walks and mobility work on rest days beat total inactivity.
+- Persistent joint pain is a stop sign, not a challenge — tell your coach or trainer.`;
+  }
+
+  return `**Coach here (offline mode)**
+
+I couldn't reach the AI service, but the fundamentals never change:
+
+- Train consistently — the program on your Workout tab is built for you.
+- Master form before adding weight. No ego lifting.
+- Eat whole foods, hydrate, and sleep 8+ hours.
+
+Ask me about **nutrition**, **grip**, **takedowns**, or **recovery** for specific tips.`;
+}
+
 // API endpoint for AI Athlete Coach
 app.post("/api/ai/coach", async (req, res: any) => {
   const { message, history, athleteProfile: athleteProfileBody, profile } = req.body;
@@ -327,8 +380,8 @@ ${profileContext}`;
 
     return res.json({ response: response.text });
   } catch (error: any) {
-    console.error("AI Coach model generation error:", error.message || error);
-    return res.status(500).json({ error: "AI Coach is currently recovering from heavy sets. Ask again shortly!", details: error.message });
+    console.error("AI Coach model generation error, using offline fallback:", error.message || error);
+    return res.json({ response: getFallbackCoachReply(message) });
   }
 });
 
