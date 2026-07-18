@@ -125,6 +125,7 @@ export default function ExerciseCard({
         <Button
           variant="secondary"
           size="md"
+          className="min-h-[48px]"
           icon={<Info size={16} />}
           onClick={onOpenCues}
           aria-label={`Form cues for ${exercise.name}`}

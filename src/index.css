@@ -139,9 +139,12 @@ body {
   animation: float 3s ease-in-out infinite;
 }
 
-/* Stagger children entrance */
+/* Stagger children entrance.
+   `backwards` (not `both`) so the transform is dropped once the animation ends —
+   a retained transform turns the element into a containing block that breaks
+   position:fixed descendants (modals, sticky bars). */
 .stagger-children > * {
-  animation: fade-up 0.5s var(--ease-out-expo) both;
+  animation: fade-up 0.5s var(--ease-out-expo) backwards;
 }
 .stagger-children > *:nth-child(1) { animation-delay: 0ms; }
 .stagger-children > *:nth-child(2) { animation-delay: 60ms; }
@@ -186,9 +189,9 @@ body {
   outline-offset: 2px;
 }
 
-/* Tab content fade */
+/* Tab content fade — `backwards` keeps position:fixed children working (see above) */
 .tab-content-enter {
-  animation: fade-up 0.35s var(--ease-out-expo) both;
+  animation: fade-up 0.35s var(--ease-out-expo) backwards;
 }
 
 /* Celebration confetti burst */

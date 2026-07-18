@@ -15,13 +15,14 @@ export default function LevelRing({ level, xp, xpToNext, rank, className = '' }:
 
   return (
     <PremiumCard variant="glass" padding="sm" className={`flex-1 min-w-0 ${className}`}>
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2.5">
         <ProgressRing
           value={pct}
-          size={52}
+          size={44}
           strokeWidth={4}
           color="#f59e0b"
           trackColor="rgba(255,255,255,0.06)"
+          className="shrink-0"
         >
           <span className="text-sm font-bold text-amber-400 tabular-nums">{level}</span>
         </ProgressRing>
@@ -29,7 +30,7 @@ export default function LevelRing({ level, xp, xpToNext, rank, className = '' }:
           <p className="text-[var(--text-caption)] font-semibold text-zinc-500 uppercase tracking-wider truncate">
             Level {level}
           </p>
-          <p className="text-sm font-bold text-white truncate">{rank}</p>
+          <p className="text-[13px] font-bold text-white leading-tight">{rank}</p>
           <p className="text-[11px] text-zinc-500 tabular-nums mt-0.5">
             {xp} / {xpToNext} XP
           </p>

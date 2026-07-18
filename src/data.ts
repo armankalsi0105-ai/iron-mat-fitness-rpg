@@ -171,25 +171,25 @@ export const DAILY_RITUALS: RitualDef[] = [
   {
     id: "hydration",
     name: "Hydration",
-    description: "Drink 3L+ of water today",
+    description: "3L+ water today",
     icon: "Droplets"
   },
   {
     id: "sleep",
     name: "Sleep Protocol",
-    description: "7–9 hours of restful sleep",
+    description: "7–9h restful sleep",
     icon: "Moon"
   },
   {
     id: "mindfulness",
     name: "Mind Stillness",
-    description: "10 min of focused breathing",
+    description: "10 min breathing",
     icon: "Brain"
   },
   {
     id: "nutrition",
     name: "Clean Fuel",
-    description: "High-protein whole-food meals",
+    description: "High-protein meals",
     icon: "Apple"
   }
 ];

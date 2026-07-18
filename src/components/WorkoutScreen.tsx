@@ -350,13 +350,14 @@ export default function WorkoutScreen({
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
           />
         </div>
-        <div className="flex gap-1 overflow-x-auto no-scrollbar pb-1">
+        <div className="grid grid-cols-7 gap-1">
           {daysOfWeek.map((day) => (
             <button
               key={day}
               type="button"
               onClick={() => setCurrentDay(day)}
-              className={`shrink-0 min-w-[44px] min-h-[44px] px-3 rounded-xl text-xs font-bold transition cursor-pointer ${
+              aria-pressed={currentDay === day}
+              className={`min-h-[44px] rounded-xl text-[11px] font-bold transition cursor-pointer ${
                 currentDay === day
                   ? 'bg-amber-500 text-black'
                   : 'bg-white/[0.04] text-zinc-400 hover:text-white'
@@ -409,10 +410,16 @@ export default function WorkoutScreen({
                       >
                         <span
                           className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${
-                            isChecked ? 'bg-amber-500 text-black' : 'bg-zinc-900 border border-white/[0.08]'
+                            isChecked
+                              ? 'bg-amber-500 text-black'
+                              : 'bg-zinc-900 border border-white/[0.08] text-zinc-500'
                           }`}
                         >
-                          {isChecked ? <Check size={18} strokeWidth={3} /> : null}
+                          {isChecked ? (
+                            <Check size={18} strokeWidth={3} />
+                          ) : (
+                            <span className="text-xs font-bold tabular-nums">{idx + 1}</span>
+                          )}
                         </span>
                         <div className="min-w-0">
                           <p className={`text-sm font-semibold ${isChecked ? 'text-zinc-500 line-through' : 'text-white'}`}>
@@ -498,7 +505,10 @@ export default function WorkoutScreen({
       </PremiumCard>
 
       {/* Sticky primary actions */}
-      <div className="fixed bottom-[72px] left-0 right-0 z-40 px-4 pb-2 pointer-events-none">
+      <div
+        className="fixed left-0 right-0 z-40 px-4 pb-2 pointer-events-none"
+        style={{ bottom: 'calc(72px + env(safe-area-inset-bottom, 0px))' }}
+      >
         <div className="max-w-4xl mx-auto flex gap-2 pointer-events-auto">
           {programStarted && !isFutureDay && !isComplete && (
             <Button

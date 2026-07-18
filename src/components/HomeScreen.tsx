@@ -7,7 +7,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import { CharacterProfile } from '../types';
 import { ACHIEVEMENTS, DAILY_RITUALS } from '../data';
 import PremiumCard from './ui/PremiumCard';
-import ProgressRing from './ui/ProgressRing';
 import StreakCard from './ui/StreakCard';
 import LevelRing from './ui/LevelRing';
 import WeeklyProgress from './ui/WeeklyProgress';
@@ -211,6 +210,22 @@ export default function HomeScreen({
           <ScoreRing score={weeklyTrainingScore} label="Training" size={64} />
           <ScoreRing score={dashboardScores.wrestling} label="Wrestling" size={64} />
         </div>
+        <div className="mt-4 pt-3 border-t border-white/[0.06]">
+          <div className="flex items-center gap-2">
+            <Activity size={14} className={readinessFeedback.color} />
+            <span className={`text-sm font-bold ${readinessFeedback.color}`}>
+              {readinessFeedback.label}
+            </span>
+            {ritualBoost > 0 && (
+              <span className="ml-auto text-[10px] font-semibold text-emerald-500/80">
+                +{ritualBoost}% from rituals
+              </span>
+            )}
+          </div>
+          <p className="text-[12px] text-zinc-400 leading-snug mt-1">
+            {readinessFeedback.description}
+          </p>
+        </div>
       </PremiumCard>
 
       {/* ── Daily Recovery Rituals ── */}
@@ -267,41 +282,8 @@ export default function HomeScreen({
         </div>
       </PremiumCard>
 
-      {/* ── Readiness + Weekly Progress ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <PremiumCard variant="glass" padding="md">
-          <div className="flex items-center gap-4">
-            <ProgressRing
-              value={adjustedReadiness}
-              size={88}
-              strokeWidth={6}
-              color={readinessFeedback.stroke}
-              trackColor="rgba(255,255,255,0.06)"
-            >
-              <span className="text-xl font-bold text-white tabular-nums">{adjustedReadiness}</span>
-              <span className="text-[9px] font-semibold text-zinc-500 uppercase tracking-wider">Readiness</span>
-            </ProgressRing>
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <Activity size={14} className={readinessFeedback.color} />
-                <span className={`text-sm font-bold ${readinessFeedback.color}`}>
-                  {readinessFeedback.label}
-                </span>
-              </div>
-              <p className="text-[12px] text-zinc-400 leading-snug">
-                {readinessFeedback.description}
-              </p>
-              {ritualBoost > 0 && (
-                <p className="text-[10px] text-emerald-500/80 mt-2 font-medium">
-                  +{ritualBoost}% from daily rituals
-                </p>
-              )}
-            </div>
-          </div>
-        </PremiumCard>
-
-        <WeeklyProgress data={weeklyData} programStarted={programStarted} />
-      </div>
+      {/* ── Weekly Progress ── */}
+      <WeeklyProgress data={weeklyData} programStarted={programStarted} />
 
       {/* ── Next Achievement Teaser ── */}
       {nextAchievement && (

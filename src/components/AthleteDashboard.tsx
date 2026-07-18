@@ -47,7 +47,7 @@ export default function AthleteDashboard({
     <div className="space-y-4">
       <SectionHeader
         title="Athlete Dashboard"
-        subtitle="WHOOP-style readiness rings"
+        subtitle="Readiness & performance rings"
         icon={Activity}
       />
 

@@ -28,6 +28,7 @@ export default function BottomNav({ activeTab, onTabChange }: BottomNavProps) {
   return (
     <nav
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/[0.06] bg-[var(--glass-bg)] backdrop-blur-xl"
+      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
       aria-label="Main navigation"
     >
       <div className="max-w-md mx-auto h-[72px] px-2 flex justify-between items-center">

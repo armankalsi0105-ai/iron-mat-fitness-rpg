@@ -128,23 +128,22 @@ export default function ProgressScreen({
           title="Body Weight"
           subtitle={monthlyGrowth !== 0 ? `${monthlyGrowth > 0 ? '+' : ''}${monthlyGrowth} lbs this period` : 'Log weight to track trends'}
           icon={Scale}
-          action={
-            <div className="flex gap-2 shrink-0">
-              <input
-                type="number"
-                placeholder="lbs"
-                value={newBodyWeight}
-                onChange={(e) => setNewBodyWeight(e.target.value)}
-                className="w-16 bg-black/40 border border-white/[0.08] rounded-lg px-2 py-2 text-xs text-white min-h-[44px] focus:outline-none focus:border-amber-500/50"
-                aria-label="Body weight in pounds"
-              />
-              <Button size="sm" icon={<Plus size={14} />} onClick={handleAddBodyWeight}>
-                Log
-              </Button>
-            </div>
-          }
-          className="mb-2"
+          className="mb-3"
         />
+        <div className="flex gap-2 mb-3">
+          <input
+            type="number"
+            inputMode="decimal"
+            placeholder="Today's weight (lbs)"
+            value={newBodyWeight}
+            onChange={(e) => setNewBodyWeight(e.target.value)}
+            className="flex-1 bg-black/40 border border-white/[0.08] rounded-xl px-3 py-2 text-sm text-white min-h-[44px] focus:outline-none focus:border-amber-500/50"
+            aria-label="Body weight in pounds"
+          />
+          <Button size="md" icon={<Plus size={14} />} onClick={handleAddBodyWeight}>
+            Log
+          </Button>
+        </div>
         <div className="h-44 w-full bg-black/20 rounded-xl border border-white/[0.04] p-2">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart data={chartWeightData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
@@ -181,23 +180,33 @@ export default function ProgressScreen({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <PremiumCard variant="glass" padding="md">
           <SectionHeader title="Strength Trends" subtitle="Personal records by lift" icon={BarChart3} className="mb-3" />
-          <div className="h-40">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={strengthData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
-                <XAxis dataKey="name" stroke="#71717a" fontSize={10} />
-                <YAxis stroke="#71717a" fontSize={10} />
-                <RechartsTooltip
-                  contentStyle={{
-                    backgroundColor: '#111118',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                    borderRadius: 12,
-                  }}
-                />
-                <Bar dataKey="value" fill="#f59e0b" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {strengthData.every((d) => d.value === 0) ? (
+            <div className="h-40 flex flex-col items-center justify-center gap-2 text-center rounded-xl bg-black/20 border border-dashed border-white/[0.08]">
+              <Dumbbell size={22} className="text-zinc-600" />
+              <p className="text-sm font-semibold text-zinc-400">No records yet</p>
+              <p className="text-[11px] text-zinc-600 max-w-[220px]">
+                Log your personal records to chart your strength here
+              </p>
+            </div>
+          ) : (
+            <div className="h-40">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={strengthData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" vertical={false} />
+                  <XAxis dataKey="name" stroke="#71717a" fontSize={10} />
+                  <YAxis stroke="#71717a" fontSize={10} />
+                  <RechartsTooltip
+                    contentStyle={{
+                      backgroundColor: '#111118',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                      borderRadius: 12,
+                    }}
+                  />
+                  <Bar dataKey="value" fill="#f59e0b" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </PremiumCard>
 
         <PremiumCard variant="default" padding="md">

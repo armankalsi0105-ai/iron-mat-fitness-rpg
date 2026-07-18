@@ -705,7 +705,7 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowManageProfiles(!showManageProfiles)}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-850 hover:border-zinc-700 transition-all text-xs font-bold text-zinc-300 select-none cursor-pointer"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-zinc-900 border border-zinc-800 hover:border-zinc-700 transition-all text-xs font-bold text-zinc-300 select-none cursor-pointer"
             >
               <Users size={14} className="text-amber-500" />
               <span className="max-w-[110px] truncate font-mono">{activeProfile.name}</span>
@@ -770,8 +770,9 @@ export default function App() {
                     {vault.profiles.length > 1 && (
                       <button 
                         onClick={() => handleDeleteProfile(p.id)}
-                        className="p-1.5 text-zinc-650 hover:text-rose-500 transition-colors"
+                        className="p-1.5 text-zinc-600 hover:text-rose-500 transition-colors cursor-pointer"
                         title="Delete athlete profile"
+                        aria-label={`Delete profile ${p.name}`}
                       >
                         <Trash2 size={13} />
                       </button>
@@ -811,15 +812,16 @@ export default function App() {
           )}
         </AnimatePresence>
 
-        {/* MAIN DYNAMIC CONTENT PORTAL */}
+        {/* MAIN DYNAMIC CONTENT PORTAL.
+            Opacity-only transition: a transform here would become the containing
+            block for position:fixed children (e.g. the workout sticky bar). */}
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-            className="transition-all duration-300"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2, ease: 'easeOut' }}
           >
           {activeTab === 'home' && (
             <HomeScreen
@@ -1025,10 +1027,10 @@ export default function App() {
       <AnimatePresence>
         {toast.visible && (
           <motion.div
-            initial={{ opacity: 0, y: -40, x: "-50%" }}
+            initial={{ opacity: 0, y: -40 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -40 }}
-            className="fixed top-11 left-1/2 -translate-x-1/2 bg-amber-500 text-black px-6 py-2.5 rounded-full font-black text-xs tracking-tight shadow-[0_12px_36px_rgba(0,0,0,0.6)] border border-amber-400 z-50 flex items-center gap-2"
+            className="fixed top-11 left-1/2 -translate-x-1/2 max-w-[92vw] bg-amber-500 text-black px-6 py-2.5 rounded-full font-black text-xs tracking-tight shadow-[0_12px_36px_rgba(0,0,0,0.6)] border border-amber-400 z-50 flex items-center gap-2"
           >
             <Zap size={12} className="fill-current" />
             <span>{toast.message}</span>
