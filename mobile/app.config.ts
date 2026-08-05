@@ -40,6 +40,6 @@ export default ({ config }: ConfigContext): ExpoConfig =>
       favicon: './assets/favicon.png',
     },
     extra: {
-      defaultDevServerUrl: process.env.EXPO_PUBLIC_DEV_SERVER_URL ?? 'http://localhost:3000',
+      defaultDevServerUrl: process.env.EXPO_PUBLIC_DEV_SERVER_URL ?? 'http://localhost:5173',
     },
   }) as ExpoConfig;

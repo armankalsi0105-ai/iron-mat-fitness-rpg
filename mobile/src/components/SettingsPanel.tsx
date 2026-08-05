@@ -53,7 +53,7 @@ export default function SettingsPanel({
           <Text style={styles.help}>
             Point this at your IronPath backend. Start it from the repo root with{' '}
             <Text style={styles.mono}>npm run dev</Text>. On a physical device, use your
-            computer&apos;s LAN IP (e.g. <Text style={styles.mono}>http://192.168.1.42:3000</Text>
+            computer&apos;s LAN IP (e.g. <Text style={styles.mono}>http://192.168.1.42:5173</Text>
             ).
           </Text>
 

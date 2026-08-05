@@ -4,14 +4,14 @@ export const STORAGE_KEYS = {
   devServerUrl: 'ironpath_dev_server_url',
 } as const;
 
-/** Default IronPath dev server URL per platform (Express + Vite on port 3000). */
+/** Default IronPath dev server URL per platform (Express + Vite on port 5173). */
 export function getDefaultDevServerUrl(): string {
   if (Platform.OS === 'android') {
     // Android emulator alias for the host machine
-    return 'http://10.0.2.2:3000';
+    return 'http://10.0.2.2:5173';
   }
   // iOS simulator, Expo Go on same machine, and web
-  return 'http://localhost:3000';
+  return 'http://localhost:5173';
 }
 
 export function normalizeDevServerUrl(input: string): string {

@@ -9,7 +9,7 @@ dotenv.config();
 
 // Initialize Express
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 5173;
 
 // Middleware
 app.use(express.json({ limit: "15mb" })); // Support large base64 avatar images

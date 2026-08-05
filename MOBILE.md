@@ -31,7 +31,7 @@ npm install
 npm run dev
 ```
 
-The Express server listens on `http://0.0.0.0:3000` and serves the Vite app plus `/api/ai/*` routes.
+The Express server listens on `http://0.0.0.0:5173` and serves the Vite app plus `/api/ai/*` routes.
 
 ### 2. Start Expo
 
@@ -55,9 +55,9 @@ Scan the QR code with Expo Go (Android) or the Camera app (iOS).
 
 | Environment | Default URL |
 |-------------|-------------|
-| iOS Simulator | `http://localhost:3000` |
-| Android Emulator | `http://10.0.2.2:3000` |
-| Physical device | `http://<YOUR_LAN_IP>:3000` |
+| iOS Simulator | `http://localhost:5173` |
+| Android Emulator | `http://10.0.2.2:5173` |
+| Physical device | `http://<YOUR_LAN_IP>:5173` |
 
 On a real phone, **localhost points at the phone**, not your computer. Find your machine IP:
 
@@ -66,7 +66,7 @@ On a real phone, **localhost points at the phone**, not your computer. Find your
 ipconfig getifaddr en0
 ```
 
-Then tap **Server** in the app toolbar and set e.g. `http://192.168.1.42:3000`. The URL is saved in AsyncStorage.
+Then tap **Server** in the app toolbar and set e.g. `http://192.168.1.42:5173`. The URL is saved in AsyncStorage.
 
 Optional: set `EXPO_PUBLIC_DEV_SERVER_URL` before starting Expo (see `mobile/.env.example`).
 
@@ -89,7 +89,7 @@ Optional: set `EXPO_PUBLIC_DEV_SERVER_URL` before starting Expo (see `mobile/.en
 │  - Safe area, toolbar, settings     │
 │  - AsyncStorage → dev server URL    │
 │  ┌───────────────────────────────┐  │
-│  │ WebView → Vite app @ :3000    │  │
+│  │ WebView → Vite app @ :5173    │  │
 │  │ - localStorage profile vault  │  │
 │  │ - fetch /api/ai/* (same host) │  │
 │  └───────────────────────────────┘  │
@@ -97,7 +97,7 @@ Optional: set `EXPO_PUBLIC_DEV_SERVER_URL` before starting Expo (see `mobile/.en
            │
            ▼
 ┌─────────────────────────────────────┐
-│  Express + Vite (repo root, :3000)  │
+│  Express + Vite (repo root, :5173)  │
 │  /api/ai/coach, /avatar, /tips      │
 └─────────────────────────────────────┘
 ```
