@@ -1,15 +1,17 @@
 import dotenv from "dotenv";
 import express from "express";
+import http from "http";
 import path from "path";
 import { createServer as createViteServer } from "vite";
 import { GoogleGenAI } from "@google/genai";
+import net from "net";
 
 dotenv.config({ path: ".env.local" });
 dotenv.config();
 
 // Initialize Express
 const app = express();
-const PORT = Number(process.env.PORT) || 5173;
+const PREFERRED_PORT = Number(process.env.PORT) || 5173;
 
 // Middleware
 app.use(express.json({ limit: "15mb" })); // Support large base64 avatar images
@@ -386,23 +388,57 @@ ${profileContext}`;
 });
 
 // Setup Vite or static asset serving
+function canListen(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const tester = net.createServer();
+    tester.once("error", () => resolve(false));
+    tester.once("listening", () => tester.close(() => resolve(true)));
+    tester.listen(port, "0.0.0.0");
+  });
+}
+
+async function pickPort(start: number, attempts = 20): Promise<number> {
+  for (let i = 0; i < attempts; i++) {
+    const port = start + i;
+    if (await canListen(port)) return port;
+  }
+  throw new Error(`No free port found near ${start}`);
+}
+
 async function startServer() {
+  const port = await pickPort(PREFERRED_PORT);
+  const httpServer = http.createServer(app);
+
   if (process.env.NODE_ENV !== "production") {
+    // Attach Vite HMR to the same HTTP server so it does not fight for
+    // a separate websocket port (default 24678) when multiple copies run.
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: { server: httpServer },
+      },
       appType: "spa",
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
+    const distPath = path.join(process.cwd(), "dist");
     app.use(express.static(distPath));
-    app.get('*', (req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    app.get("*", (req, res) => {
+      res.sendFile(path.join(distPath, "index.html"));
     });
   }
 
-  app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Server running on http://0.0.0.0:${PORT}`);
+  httpServer.on("error", (err: NodeJS.ErrnoException) => {
+    console.error(`Failed to bind port ${port}:`, err.message);
+    process.exit(1);
+  });
+
+  httpServer.listen(port, "0.0.0.0", () => {
+    const note =
+      port !== PREFERRED_PORT
+        ? ` (preferred ${PREFERRED_PORT} was busy)`
+        : "";
+    console.log(`Server running on http://localhost:${port}${note}`);
   });
 }
 
