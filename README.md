@@ -27,3 +27,9 @@ IronPath can run on iOS/Android via an Expo shell that loads the web app in a We
 npm run dev          # terminal 1 — backend + web
 npm run expo         # terminal 2 — Expo dev server
 ```
+
+## Native iOS (SwiftUI)
+
+A first-party iOS 17+ workout client lives in **[ios/](ios/README.md)** — Apple HIG materials, spring physics, rest rings, and haptic set logging. Open `ios/IronPath.xcodeproj` in Xcode and run on a simulator or device.
+
+The Expo app in `mobile/` remains the WebView shell for Android / Expo Go.
