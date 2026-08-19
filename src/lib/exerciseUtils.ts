@@ -23,3 +23,10 @@ export function getCategoryStyle(category: Exercise['category']): string {
 export function getCategoryLabel(category: Exercise['category']): string {
   return category.toUpperCase();
 }
+
+export function formatRest(restSec?: number): string {
+  if (restSec == null || restSec <= 0) return '—';
+  if (restSec % 60 === 0) return `${restSec / 60} min`;
+  if (restSec % 30 === 0 && restSec > 60) return `${restSec / 60} min`;
+  return `${restSec}s`;
+}

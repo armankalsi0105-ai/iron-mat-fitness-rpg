@@ -10,6 +10,17 @@ export const DAYS_OF_WEEK = [
 
 export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
 
+/** Program week display order. Calendar dates still use Sunday-based weeks. */
+export const TRAINING_WEEK_DAYS: DayOfWeek[] = [
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+  "Monday",
+];
+
 export function startOfDay(date: Date = new Date()): Date {
   const d = new Date(date);
   d.setHours(0, 0, 0, 0);
@@ -181,4 +192,11 @@ export function computeProgramStreak(
   }
 
   return streak;
+}
+
+/** 4-week mesocycle index (1–4) once the program has started. */
+export function getMesocycleWeek(now: Date = new Date()): 1 | 2 | 3 | 4 {
+  if (!hasProgramStarted(now)) return 1;
+  const idx = Math.max(0, getProgramDayIndexForDate(now));
+  return ((Math.floor(idx / 7) % 4) + 1) as 1 | 2 | 3 | 4;
 }

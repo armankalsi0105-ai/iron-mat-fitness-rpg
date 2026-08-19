@@ -10,6 +10,7 @@ import PremiumCard from './ui/PremiumCard';
 import StreakCard from './ui/StreakCard';
 import LevelRing from './ui/LevelRing';
 import WeeklyProgress from './ui/WeeklyProgress';
+import ProgramGuide from './ProgramGuide';
 import {
   getTimeAwareGreeting,
   formatDisplayName,
@@ -29,7 +30,7 @@ interface HomeScreenProps {
   resolvedRank: string;
   triggerToast: (msg: string) => void;
   setActiveTab: (tab: 'home' | 'workout' | 'progress' | 'calendar' | 'profile') => void;
-  todayWorkout: { title: string; tag: string; exerciseCount?: number };
+  todayWorkout: { title: string; tag: string; exerciseCount?: number; durationMin?: number; focus?: string };
   programStarted: boolean;
   daysUntilStart: number;
   readinessScore: number;
@@ -95,6 +96,8 @@ export default function HomeScreen({
     PUSH: 'from-rose-500/20 to-orange-500/10 text-rose-300',
     LEGS: 'from-violet-500/20 to-purple-500/10 text-violet-300',
     ATHLETIC: 'from-emerald-500/20 to-teal-500/10 text-emerald-300',
+    SHOULDERS: 'from-orange-500/20 to-amber-500/10 text-orange-300',
+    UPPER: 'from-sky-500/20 to-indigo-500/10 text-sky-300',
     REST: 'from-zinc-500/20 to-zinc-600/10 text-zinc-400',
   };
   const tagStyle = tagColors[todayWorkout.tag] || tagColors.ATHLETIC;
@@ -164,6 +167,11 @@ export default function HomeScreen({
                   {todayWorkout.exerciseCount} exercises
                 </span>
               )}
+              {todayWorkout.durationMin != null && (
+                <span className="text-[11px] text-zinc-500 tabular-nums block">
+                  ~{todayWorkout.durationMin} min
+                </span>
+              )}
             </div>
           </div>
 
@@ -174,9 +182,10 @@ export default function HomeScreen({
             {todayWorkout.title}
           </h2>
           <p className="text-[var(--text-body)] text-zinc-400 leading-relaxed max-w-md">
-            {programStarted
-              ? 'Your session is loaded and ready. One tap to start logging sets.'
-              : 'Preview the Day 1 workout and dial in your warm-up before launch.'}
+            {todayWorkout.focus
+              || (programStarted
+                ? 'Your session is loaded and ready. One tap to start logging sets.'
+                : 'Preview the Day 1 workout and dial in your warm-up before launch.')}
           </p>
         </div>
       </PremiumCard>
@@ -308,6 +317,8 @@ export default function HomeScreen({
 
       {/* ── Weekly Progress ── */}
       <WeeklyProgress data={weeklyData} programStarted={programStarted} />
+
+      <ProgramGuide compact />
 
       {/* ── Next Achievement Teaser ── */}
       {nextAchievement && (

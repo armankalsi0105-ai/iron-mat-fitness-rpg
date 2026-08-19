@@ -12,7 +12,10 @@ import {
   toDateKey,
   startOfDay,
   DayOfWeek,
+  TRAINING_WEEK_DAYS,
+  getMesocycleWeek,
 } from '../schedule';
+import ProgramGuide from './ProgramGuide';
 import PremiumCard from './ui/PremiumCard';
 import SectionHeader from './ui/SectionHeader';
 import Button from './ui/Button';
@@ -42,7 +45,7 @@ interface WorkoutScreenProps {
   daysUntilStart: number;
 }
 
-const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const daysOfWeek = TRAINING_WEEK_DAYS;
 
 /** Appends a completed-workout log for the given date (deduped) and refreshes the streak. */
 function withWorkoutLogged(
@@ -211,8 +214,13 @@ export default function WorkoutScreen({
       });
 
       if (!alreadyDone) {
-        triggerToast('Set logged · Rest timer started');
-        startRestTimer(90);
+        const rest = exercise.restSec;
+        if (rest && rest > 0) {
+          triggerToast('Set logged · Rest timer started');
+          startRestTimer(rest);
+        } else {
+          triggerToast('Set logged');
+        }
 
         if (completedSetsCount + 1 >= totalSets) {
           setTimeout(() => setShowCelebration(true), 400);
@@ -331,9 +339,12 @@ export default function WorkoutScreen({
         <div className="flex items-center justify-between mb-3">
           <div>
             <span className="text-[10px] font-bold text-amber-500 uppercase tracking-wider">
-              {activeWorkout.tag}
+              {activeWorkout.tag} · Week {getMesocycleWeek()} · ~{activeWorkout.durationMin || 60} min
             </span>
             <h2 className="text-section font-bold text-white">{activeWorkout.title}</h2>
+            {activeWorkout.focus && (
+              <p className="text-[12px] text-zinc-500 mt-1 max-w-sm">{activeWorkout.focus}</p>
+            )}
           </div>
           <div className="text-right">
             <p className="text-2xl font-bold text-amber-400 tabular-nums">{progressPct}%</p>
@@ -379,6 +390,10 @@ export default function WorkoutScreen({
           })}
         </div>
       </PremiumCard>
+
+      {activeWorkout.notes && (
+        <p className="text-[12px] text-zinc-500 px-1">{activeWorkout.notes}</p>
+      )}
 
       {/* Warm-up — compact */}
       {currentWarmups.length > 0 && (
@@ -511,6 +526,8 @@ export default function WorkoutScreen({
           );
         })}
       </div>
+
+      <ProgramGuide compact={activeWorkout.tag !== 'REST'} />
 
       {/* Breathing synth — compact */}
       <PremiumCard variant="default" padding="md">

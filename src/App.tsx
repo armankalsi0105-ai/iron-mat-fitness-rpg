@@ -82,7 +82,7 @@ export default function App() {
       height: "5ft 9in",
       weight: 145,
       sport: "Wrestling",
-      goals: "Build explosive doubleleg take-down speed, back arch conditioning, and match-ready grip endurance.",
+      goals: "Build muscle, strength, and a balanced athletic physique for wrestling — chest, back, shoulders, arms, legs, and core. Quality lifts, progressive overload, no junk volume.",
       wrestlingPhase: "In Season",
       gripRating: 5,
       conditioningRating: 5,
@@ -571,7 +571,7 @@ export default function App() {
       height: "5ft 9in",
       weight: 145,
       sport: "Wrestling",
-      goals: "Build explosive core speed and high-compliance tracking.",
+      goals: "Build muscle, strength, and a balanced athletic physique for wrestling — chest, back, shoulders, arms, legs, and core. Quality lifts, progressive overload, no junk volume.",
       wrestlingPhase: "Off Season",
       gripRating: 5,
       conditioningRating: 5,
@@ -834,6 +834,8 @@ export default function App() {
                 title: activeWorkout.title,
                 tag: activeWorkout.tag,
                 exerciseCount: activeWorkout.exercises?.length,
+                durationMin: activeWorkout.durationMin,
+                focus: activeWorkout.focus,
               }}
               programStarted={hasProgramStarted()}
               daysUntilStart={getDaysUntilProgramStart()}

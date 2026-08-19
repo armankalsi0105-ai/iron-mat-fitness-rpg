@@ -57,10 +57,29 @@ export interface Exercise {
   sets: number;
   timer?: number;
   stopwatch?: boolean;
+  restSec?: number;
+  rir?: string;
+  technique?: string;
+  progression?: string;
 }
 
 export interface WorkoutDay {
   tag: string;
   title: string;
+  focus?: string;
+  durationMin?: number;
+  notes?: string;
   exercises: Exercise[];
+}
+
+export interface WarmUpMove {
+  name: string;
+  duration: string;
+  cue: string;
+}
+
+export interface WarmUpProtocol {
+  title: string;
+  focus: string;
+  routine: WarmUpMove[];
 }
