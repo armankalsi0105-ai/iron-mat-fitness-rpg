@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 
 interface PremiumCardProps {
   children: React.ReactNode;
@@ -31,7 +31,9 @@ export default function PremiumCard({
   onClick,
   animate = true,
 }: PremiumCardProps) {
+  const reduceMotion = useReducedMotion();
   const base = `rounded-[var(--radius-lg)] overflow-hidden relative ${paddingMap[padding]} ${variantMap[variant]} ${className}`;
+  const spring = { type: 'spring' as const, stiffness: 380, damping: 32, mass: 0.85 };
 
   if (onClick) {
     return (
@@ -39,10 +41,11 @@ export default function PremiumCard({
         type="button"
         onClick={onClick}
         className={`${base} text-left w-full cursor-pointer transition-colors hover:border-white/[0.12]`}
-        whileTap={{ scale: 0.985 }}
-        initial={animate ? { opacity: 0, y: 12 } : false}
-        animate={animate ? { opacity: 1, y: 0 } : false}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        whileHover={reduceMotion ? undefined : { y: -3, scale: 1.008 }}
+        whileTap={reduceMotion ? undefined : { scale: 0.985 }}
+        initial={animate && !reduceMotion ? { opacity: 0, y: 16, scale: 0.98 } : false}
+        animate={animate ? { opacity: 1, y: 0, scale: 1 } : false}
+        transition={spring}
       >
         {children}
       </motion.button>
@@ -52,9 +55,10 @@ export default function PremiumCard({
   return (
     <motion.div
       className={base}
-      initial={animate ? { opacity: 0, y: 12 } : false}
-      animate={animate ? { opacity: 1, y: 0 } : false}
-      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      initial={animate && !reduceMotion ? { opacity: 0, y: 16, scale: 0.98 } : false}
+      animate={animate ? { opacity: 1, y: 0, scale: 1 } : false}
+      whileHover={reduceMotion ? undefined : { y: -2 }}
+      transition={spring}
     >
       {children}
     </motion.div>

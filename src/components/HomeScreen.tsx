@@ -105,9 +105,9 @@ export default function HomeScreen({
       {/* ── Hero Greeting ── */}
       <header className="pt-1 pb-2">
         <motion.div
-          initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ type: 'spring', stiffness: 280, damping: 28 }}
         >
           <span className="inline-flex items-center gap-1.5 text-[var(--text-caption)] font-semibold text-amber-500/90 uppercase tracking-widest mb-2">
             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
@@ -186,11 +186,11 @@ export default function HomeScreen({
         type="button"
         onClick={() => setActiveTab('workout')}
         className="btn-premium touch-target w-full flex items-center justify-center gap-3 py-4 px-6 rounded-[var(--radius-lg)] bg-gradient-to-r from-amber-500 to-orange-500 text-black font-bold text-lg shadow-[var(--shadow-glow)] animate-pulse-glow cursor-pointer"
-        whileHover={{ scale: 1.01 }}
+        whileHover={{ scale: 1.025, y: -2 }}
         whileTap={{ scale: 0.97 }}
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ type: 'spring', stiffness: 380, damping: 24, delay: 0.08 }}
       >
         <Play size={22} fill="currentColor" />
         {programStarted ? 'Quick Start Workout' : 'Preview Workout'}
@@ -245,9 +245,12 @@ export default function HomeScreen({
               ritual.icon === 'Moon' ? Moon :
               ritual.icon === 'Brain' ? Brain : Apple;
             return (
-              <button
+              <motion.button
                 key={ritual.id}
                 type="button"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.97 }}
+                transition={{ type: 'spring', stiffness: 480, damping: 24 }}
                 onClick={() => {
                   updateActiveProfile((prev) => ({
                     ...prev,
@@ -256,7 +259,7 @@ export default function HomeScreen({
                   }));
                   if (!done) triggerToast(`${ritual.name} logged · +5 XP`);
                 }}
-                className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition cursor-pointer touch-target min-h-[56px] ${
+                className={`flex items-center gap-2.5 p-3 rounded-xl border text-left cursor-pointer touch-target min-h-[56px] ${
                   done
                     ? 'bg-emerald-500/10 border-emerald-500/30'
                     : 'bg-black/30 border-white/[0.06] hover:border-white/[0.12]'
@@ -268,7 +271,28 @@ export default function HomeScreen({
                     done ? 'bg-emerald-500 text-black' : 'bg-zinc-900 border border-white/[0.08] text-zinc-400'
                   }`}
                 >
-                  {done ? <Check size={15} strokeWidth={3} /> : <RitualIcon size={14} />}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {done ? (
+                      <motion.span
+                        key="check"
+                        initial={{ scale: 0.4, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        exit={{ scale: 0.5, opacity: 0 }}
+                        transition={{ type: 'spring', stiffness: 520, damping: 20 }}
+                      >
+                        <Check size={15} strokeWidth={3} />
+                      </motion.span>
+                    ) : (
+                      <motion.span
+                        key="icon"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                      >
+                        <RitualIcon size={14} />
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </span>
                 <span className="min-w-0">
                   <span className={`block text-[12px] font-bold leading-tight ${done ? 'text-emerald-300' : 'text-white'}`}>
@@ -276,7 +300,7 @@ export default function HomeScreen({
                   </span>
                   <span className="block text-[10px] text-zinc-500 truncate">{ritual.description}</span>
                 </span>
-              </button>
+              </motion.button>
             );
           })}
         </div>

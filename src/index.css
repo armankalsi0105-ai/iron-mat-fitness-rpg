@@ -31,37 +31,41 @@
   --color-strength: #a78bfa;
 
   /* Typography scale */
-  --text-hero: clamp(2rem, 5vw, 2.5rem);
-  --text-section: clamp(1.25rem, 3vw, 1.5rem);
-  --text-card-title: 1.0625rem;
+  --text-hero: clamp(2.1rem, 5.5vw, 2.75rem);
+  --text-section: clamp(1.3rem, 3vw, 1.6rem);
+  --text-card-title: 1.125rem;
   --text-body: 0.9375rem;
   --text-caption: 0.75rem;
 
   /* Radius & depth */
-  --radius-sm: 12px;
-  --radius-md: 16px;
-  --radius-lg: 24px;
-  --radius-xl: 28px;
-  --shadow-card: 0 4px 24px rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
-  --shadow-elevated: 0 8px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.05);
-  --shadow-glow: 0 0 32px var(--color-accent-glow);
+  --radius-sm: 14px;
+  --radius-md: 18px;
+  --radius-lg: 26px;
+  --radius-xl: 32px;
+  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --shadow-elevated: 0 16px 48px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --shadow-glow: 0 0 40px var(--color-accent-glow);
 
   /* Glass */
-  --glass-bg: rgba(17, 17, 24, 0.72);
-  --glass-border: rgba(255, 255, 255, 0.08);
-  --glass-blur: 16px;
+  --glass-bg: rgba(14, 14, 22, 0.62);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-blur: 22px;
 
-  /* Motion */
+  /* Motion — spring-like cubic for CSS, Motion lib uses real springs */
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --duration-fast: 150ms;
-  --duration-normal: 280ms;
-  --duration-slow: 500ms;
+  --duration-fast: 160ms;
+  --duration-normal: 320ms;
+  --duration-slow: 560ms;
+  --font: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
 /* Base refinements */
 body {
+  font-family: var(--font);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background: var(--color-bg);
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -75,8 +79,8 @@ body {
 /* Premium card glass variant */
 .glass-card {
   background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow-card);
 }
@@ -84,13 +88,70 @@ body {
 /* Gradient mesh backgrounds */
 .gradient-mesh-amber {
   background:
-    radial-gradient(ellipse 80% 60% at 100% 0%, rgba(245, 158, 11, 0.12) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 50% at 0% 100%, rgba(249, 115, 22, 0.08) 0%, transparent 50%);
+    radial-gradient(ellipse 80% 60% at 100% 0%, rgba(245, 158, 11, 0.18) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 50% at 0% 100%, rgba(52, 211, 153, 0.08) 0%, transparent 50%);
 }
 
 .gradient-mesh-workout {
   background:
-    linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(17, 17, 24, 0.95) 45%, rgba(10, 10, 15, 1) 100%);
+    linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(17, 17, 24, 0.92) 42%, rgba(10, 10, 15, 1) 100%);
+}
+
+.aurora-orb {
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(90px);
+  opacity: 0.55;
+  animation: orb-drift 14s ease-in-out infinite;
+}
+
+.aurora-orb-amber {
+  top: -120px;
+  left: -80px;
+  width: 420px;
+  height: 420px;
+  background: rgba(245, 158, 11, 0.16);
+}
+
+.aurora-orb-emerald {
+  bottom: -140px;
+  right: -60px;
+  width: 380px;
+  height: 380px;
+  background: rgba(52, 211, 153, 0.1);
+  animation-duration: 18s;
+  animation-delay: -6s;
+}
+
+.aurora-orb-violet {
+  top: 40%;
+  left: 55%;
+  width: 280px;
+  height: 280px;
+  background: rgba(167, 139, 250, 0.08);
+  animation-duration: 16s;
+  animation-delay: -3s;
+}
+
+@keyframes orb-drift {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -18px, 0) scale(1.12); }
+}
+
+.glass-nav {
+  background: rgba(10, 10, 16, 0.72);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+}
+
+.glass-header {
+  background: rgba(6, 6, 9, 0.72);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 /* Touch targets */
@@ -168,12 +229,29 @@ body {
 
 /* Quick start button press feedback */
 .btn-premium {
-  transition: transform var(--duration-fast) var(--ease-out-expo),
-              box-shadow var(--duration-normal) var(--ease-out-expo),
+  position: relative;
+  overflow: hidden;
+  transition: transform var(--duration-fast) var(--ease-spring),
+              box-shadow var(--duration-normal) var(--ease-spring),
               background var(--duration-fast);
+}
+.btn-premium::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,0.28) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.btn-premium:hover::after {
+  animation: shine-sweep 0.85s var(--ease-spring);
 }
 .btn-premium:active:not(:disabled) {
   transform: scale(0.97);
+}
+
+@keyframes shine-sweep {
+  to { transform: translateX(120%); }
 }
 
 /* Typography utilities */
@@ -189,9 +267,14 @@ body {
   outline-offset: 2px;
 }
 
-/* Tab content fade — `backwards` keeps position:fixed children working (see above) */
+/* Tab content fade — opacity only so position:fixed children (sticky bars) stay viewport-relative */
 .tab-content-enter {
-  animation: fade-up 0.35s var(--ease-out-expo) backwards;
+  animation: fade-in 0.35s var(--ease-out-expo) backwards;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 /* Celebration confetti burst */
@@ -211,7 +294,7 @@ body {
 
 /* Sticky workout bar safe area */
 .safe-bottom-pad {
-  padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -225,6 +308,10 @@ body {
   }
 
   .stagger-children > * {
+    animation: none !important;
+  }
+
+  .aurora-orb {
     animation: none !important;
   }
 }

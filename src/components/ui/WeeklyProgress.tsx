@@ -1,5 +1,6 @@
 import React from 'react';
 import { Check } from 'lucide-react';
+import { motion } from 'motion/react';
 import PremiumCard from './PremiumCard';
 import { WeeklyProgressData, DayStatus } from '../../lib/homeUtils';
 
@@ -39,10 +40,18 @@ export default function WeeklyProgress({ data, programStarted }: WeeklyProgressP
       </div>
 
       <div className="flex gap-1.5 justify-between">
-        {data.days.map((day) => (
-          <div key={day.dateKey} className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
-            <div
-              className={`w-full aspect-square max-w-[40px] rounded-xl border flex items-center justify-center transition-all ${statusStyles[day.status]}`}
+        {data.days.map((day, idx) => (
+          <motion.div
+            key={day.dateKey}
+            className="flex flex-col items-center gap-1.5 flex-1 min-w-0"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 26, delay: idx * 0.04 }}
+          >
+            <motion.div
+              whileHover={{ y: -3, scale: 1.06 }}
+              transition={{ type: 'spring', stiffness: 480, damping: 22 }}
+              className={`w-full aspect-square max-w-[40px] rounded-xl border flex items-center justify-center ${statusStyles[day.status]}`}
               title={`${day.label}${day.workoutTag ? ` · ${day.workoutTag}` : ''}`}
             >
               {day.status === 'completed' ? (
@@ -52,9 +61,9 @@ export default function WeeklyProgress({ data, programStarted }: WeeklyProgressP
               ) : (
                 <span className="text-[10px] font-bold">{day.label.charAt(0)}</span>
               )}
-            </div>
+            </motion.div>
             <span className="text-[9px] font-medium text-zinc-600 uppercase">{day.label}</span>
-          </div>
+          </motion.div>
         ))}
       </div>
 

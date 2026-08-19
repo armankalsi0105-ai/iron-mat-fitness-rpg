@@ -680,16 +680,17 @@ export default function App() {
   }, [activeProfile.level]);
 
   return (
-    <div className="min-h-screen bg-[#060609] text-zinc-100 font-sans tracking-tight pb-28 relative overflow-x-hidden selection:bg-amber-500 selection:text-black">
+    <div className="min-h-screen bg-[#060609] text-zinc-100 font-sans tracking-tight pb-32 relative overflow-x-hidden selection:bg-amber-500 selection:text-black">
       {/* Decorative dark grid background */}
       <div className="absolute inset-0 bg-[linear-gradient(to_right,#1f293708_1px,transparent_1px),linear-gradient(to_bottom,#1f293708_1px,transparent_1px)] bg-[size:24px_24px] pointer-events-none" />
-      
-      {/* Dynamic ambient lights */}
-      <div className="fixed top-[-100px] left-[-100px] w-[350px] h-[350px] bg-amber-500/5 blur-[120px] rounded-full pointer-events-none" />
-      <div className="fixed bottom-[-100px] right-[-100px] w-[350px] h-[350px] bg-amber-600/5 blur-[120px] rounded-full pointer-events-none" />
+
+      {/* Ambient aurora — CSS only, no transforms on layout wrappers */}
+      <div className="aurora-orb aurora-orb-amber" aria-hidden />
+      <div className="aurora-orb aurora-orb-emerald" aria-hidden />
+      <div className="aurora-orb aurora-orb-violet" aria-hidden />
 
       {/* TOP HEADER */}
-      <div className="bg-zinc-950/80 border-b border-zinc-900 sticky top-0 z-40 backdrop-blur-md">
+      <div className="glass-header sticky top-0 z-40">
         <div className="max-w-4xl mx-auto px-4 py-3 flex justify-between items-center">
           <div className="flex items-center gap-2">
             <div className="p-1.5 rounded-lg bg-amber-500/10 text-amber-500">
@@ -909,62 +910,71 @@ export default function App() {
       </div>
 
       {/* FLOATING REST TIMER OVERLAY / METRICS MINI HUD */}
-      {timerVisible && (
-        <div className="fixed bottom-24 right-4 z-50 bg-zinc-950/95 border border-amber-500/40 rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[0_12px_40px_rgba(0,0,0,0.8)] backdrop-blur-md">
-          <div className="relative h-9 w-9 flex items-center justify-center">
-            {/* SVG Progress Circle behind */}
-            <svg className="absolute inset-0 transform -rotate-90" viewBox="0 0 36 36">
-              <path
-                className="text-zinc-800"
-                strokeWidth="2.5"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-              <path
-                className="text-amber-500 transition-all duration-300"
-                strokeWidth="2.5"
-                strokeDasharray={`${(timerRemaining / timerMax) * 100}, 100`}
-                strokeLinecap="round"
-                stroke="currentColor"
-                fill="none"
-                d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-              />
-            </svg>
-            <span className="text-[10px] font-mono font-black text-amber-500 z-10">{timerRemaining}s</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setTimerRunning(!timerRunning)}
-              className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
-              aria-label={timerRunning ? "Pause rest timer" : "Resume rest timer"}
-            >
-              {timerRunning ? <Pause size={12} /> : <Play size={12} />}
-            </button>
-            <button
-              onClick={() => {
-                setTimerRemaining(timerMax);
-                setTimerRunning(true);
-                triggerToast("Rest timer restarted");
-              }}
-              className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
-              aria-label="Restart rest timer"
-            >
-              <RotateCcw size={12} />
-            </button>
-            <button
-              onClick={() => {
-                setTimerRunning(false);
-                setTimerVisible(false);
-              }}
-              className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
-              aria-label="Dismiss rest timer"
-            >
-              <X size={12} />
-            </button>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {timerVisible && (
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.92 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 16, scale: 0.94 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 26 }}
+            className="fixed bottom-28 right-4 z-50 glass-card border-amber-500/40 rounded-full px-4 py-2.5 flex items-center gap-3 shadow-[0_12px_40px_rgba(0,0,0,0.8)]"
+          >
+            <div className="relative h-9 w-9 flex items-center justify-center">
+              <svg className="absolute inset-0 transform -rotate-90" viewBox="0 0 36 36">
+                <path
+                  className="text-zinc-800"
+                  strokeWidth="2.5"
+                  stroke="currentColor"
+                  fill="none"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                />
+                <motion.path
+                  className="text-amber-500"
+                  strokeWidth="2.5"
+                  strokeDasharray={`${(timerRemaining / timerMax) * 100}, 100`}
+                  strokeLinecap="round"
+                  stroke="currentColor"
+                  fill="none"
+                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  animate={{ strokeDasharray: `${(timerRemaining / timerMax) * 100}, 100` }}
+                  transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
+                />
+              </svg>
+              <span className="text-[10px] font-mono font-black text-amber-500 z-10">{timerRemaining}s</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => setTimerRunning(!timerRunning)}
+                className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
+                aria-label={timerRunning ? "Pause rest timer" : "Resume rest timer"}
+              >
+                {timerRunning ? <Pause size={12} /> : <Play size={12} />}
+              </button>
+              <button
+                onClick={() => {
+                  setTimerRemaining(timerMax);
+                  setTimerRunning(true);
+                  triggerToast("Rest timer restarted");
+                }}
+                className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
+                aria-label="Restart rest timer"
+              >
+                <RotateCcw size={12} />
+              </button>
+              <button
+                onClick={() => {
+                  setTimerRunning(false);
+                  setTimerVisible(false);
+                }}
+                className="text-zinc-400 hover:text-white transition-colors cursor-pointer touch-target p-1"
+                aria-label="Dismiss rest timer"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* BOTTOM NAV */}
       <BottomNav activeTab={activeTab} onTabChange={setActiveTab} />
@@ -1004,19 +1014,26 @@ export default function App() {
           <motion.div
             initial={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.5 }}
-            className="fixed inset-0 z-[100] bg-[#060609] flex flex-col items-center justify-center pointer-events-none"
+            transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+            className="fixed inset-0 z-[100] bg-[#060609] flex flex-col items-center justify-center pointer-events-none overflow-hidden"
           >
+            <div className="aurora-orb aurora-orb-amber" aria-hidden />
+            <div className="aurora-orb aurora-orb-emerald" aria-hidden />
             <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: 'spring', damping: 18, stiffness: 260 }}
-              className="text-center"
+              initial={{ scale: 0.72, opacity: 0, y: 24 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              transition={{ type: 'spring', damping: 16, stiffness: 280 }}
+              className="text-center relative"
             >
-              <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center">
-                <Dumbbell size={32} className="text-amber-500 rotate-45" />
-              </div>
-              <p className="text-[10px] font-bold text-amber-500 uppercase tracking-[0.3em] mb-2">IronPath</p>
+              <motion.div
+                initial={{ rotate: -24, scale: 0.6 }}
+                animate={{ rotate: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 16 }}
+                className="w-20 h-20 mx-auto mb-5 rounded-3xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center shadow-[var(--shadow-glow)]"
+              >
+                <Dumbbell size={36} className="text-amber-500 rotate-45" />
+              </motion.div>
+              <p className="text-[10px] font-bold text-amber-500 uppercase tracking-[0.35em] mb-2">IronPath</p>
               <h1 className="text-hero font-bold text-white">Train like a champion</h1>
             </motion.div>
           </motion.div>
@@ -1027,9 +1044,10 @@ export default function App() {
       <AnimatePresence>
         {toast.visible && (
           <motion.div
-            initial={{ opacity: 0, y: -40 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -40 }}
+            initial={{ opacity: 0, y: -28, scale: 0.94 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -20, scale: 0.96 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 26 }}
             className="fixed top-11 left-1/2 -translate-x-1/2 max-w-[92vw] bg-amber-500 text-black px-6 py-2.5 rounded-full font-black text-xs tracking-tight shadow-[0_12px_36px_rgba(0,0,0,0.6)] border border-amber-400 z-50 flex items-center gap-2"
           >
             <Zap size={12} className="fill-current" />

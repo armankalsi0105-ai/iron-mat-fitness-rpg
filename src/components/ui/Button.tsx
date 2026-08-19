@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, HTMLMotionProps } from 'motion/react';
+import { motion, HTMLMotionProps, useReducedMotion } from 'motion/react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'success';
 type ButtonSize = 'sm' | 'md' | 'lg';
@@ -39,10 +39,14 @@ export default function Button({
   type = 'button',
   ...props
 }: ButtonProps) {
+  const reduceMotion = useReducedMotion();
+
   return (
     <motion.button
       type={type}
-      whileTap={disabled ? undefined : { scale: 0.97 }}
+      whileHover={disabled || reduceMotion ? undefined : { scale: 1.03, y: -1 }}
+      whileTap={disabled || reduceMotion ? undefined : { scale: 0.96 }}
+      transition={{ type: 'spring', stiffness: 520, damping: 28 }}
       className={`btn-premium touch-target inline-flex items-center justify-center gap-2 rounded-[var(--radius-md)] font-bold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variantMap[variant]} ${sizeMap[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       disabled={disabled}
       {...props}

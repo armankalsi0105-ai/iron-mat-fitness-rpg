@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 
 interface ProgressRingProps {
   value: number;
@@ -26,6 +26,7 @@ export default function ProgressRing({
   children,
   className = '',
 }: ProgressRingProps) {
+  const reduceMotion = useReducedMotion();
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const pct = Math.min(100, Math.max(0, (value / max) * 100));
@@ -61,7 +62,12 @@ export default function ProgressRing({
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={{ strokeDashoffset: offset }}
-          transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: 0.2 }}
+          transition={
+            reduceMotion
+              ? { duration: 0 }
+              : { type: 'spring', stiffness: 90, damping: 18, mass: 0.8 }
+          }
+          style={{ filter: `drop-shadow(0 0 6px ${color}88)` }}
         />
       </svg>
       <div className="relative z-10 flex flex-col items-center justify-center text-center px-1">

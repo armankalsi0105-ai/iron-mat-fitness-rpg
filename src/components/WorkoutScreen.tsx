@@ -351,21 +351,32 @@ export default function WorkoutScreen({
           />
         </div>
         <div className="grid grid-cols-7 gap-1">
-          {daysOfWeek.map((day) => (
-            <button
-              key={day}
-              type="button"
-              onClick={() => setCurrentDay(day)}
-              aria-pressed={currentDay === day}
-              className={`min-h-[44px] rounded-xl text-[11px] font-bold transition cursor-pointer ${
-                currentDay === day
-                  ? 'bg-amber-500 text-black'
-                  : 'bg-white/[0.04] text-zinc-400 hover:text-white'
-              }`}
-            >
-              {day.slice(0, 3)}
-            </button>
-          ))}
+          {daysOfWeek.map((day) => {
+            const isActive = currentDay === day;
+            return (
+              <button
+                key={day}
+                type="button"
+                onClick={() => setCurrentDay(day)}
+                aria-pressed={isActive}
+                className={`relative min-h-[44px] rounded-xl text-[11px] font-bold cursor-pointer ${
+                  isActive ? 'text-black' : 'text-zinc-400 hover:text-white'
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId="day-pill"
+                    className="absolute inset-0 rounded-xl bg-amber-500"
+                    transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                  />
+                )}
+                {!isActive && (
+                  <span className="absolute inset-0 rounded-xl bg-white/[0.04]" />
+                )}
+                <span className="relative z-10">{day.slice(0, 3)}</span>
+              </button>
+            );
+          })}
         </div>
       </PremiumCard>
 
@@ -398,11 +409,12 @@ export default function WorkoutScreen({
                     const checkKey = `${currentDay}-${idx}`;
                     const isChecked = !!checkedWarmups[checkKey];
                     return (
-                      <button
+                      <motion.button
                         key={idx}
                         type="button"
+                        whileTap={{ scale: 0.985 }}
                         onClick={() => handleToggleWarmup(checkKey)}
-                        className={`w-full flex items-center gap-3 p-3 rounded-xl border transition cursor-pointer touch-target min-h-[52px] text-left ${
+                        className={`w-full flex items-center gap-3 p-3 rounded-xl border cursor-pointer touch-target min-h-[52px] text-left ${
                           isChecked
                             ? 'bg-amber-500/10 border-amber-500/30'
                             : 'bg-black/30 border-white/[0.06] hover:border-white/[0.1]'
@@ -415,11 +427,29 @@ export default function WorkoutScreen({
                               : 'bg-zinc-900 border border-white/[0.08] text-zinc-500'
                           }`}
                         >
-                          {isChecked ? (
-                            <Check size={18} strokeWidth={3} />
-                          ) : (
-                            <span className="text-xs font-bold tabular-nums">{idx + 1}</span>
-                          )}
+                          <AnimatePresence mode="wait" initial={false}>
+                            {isChecked ? (
+                              <motion.span
+                                key="check"
+                                initial={{ scale: 0.4, opacity: 0, rotate: -20 }}
+                                animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                                exit={{ scale: 0.5, opacity: 0 }}
+                                transition={{ type: 'spring', stiffness: 520, damping: 18 }}
+                              >
+                                <Check size={18} strokeWidth={3} />
+                              </motion.span>
+                            ) : (
+                              <motion.span
+                                key="num"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                exit={{ opacity: 0 }}
+                                className="text-xs font-bold tabular-nums"
+                              >
+                                {idx + 1}
+                              </motion.span>
+                            )}
+                          </AnimatePresence>
                         </span>
                         <div className="min-w-0">
                           <p className={`text-sm font-semibold ${isChecked ? 'text-zinc-500 line-through' : 'text-white'}`}>
@@ -427,7 +457,7 @@ export default function WorkoutScreen({
                           </p>
                           <p className="text-[11px] text-zinc-500 truncate">{w.duration} · {w.cue}</p>
                         </div>
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
@@ -445,7 +475,12 @@ export default function WorkoutScreen({
           ).length;
 
           return (
-            <div key={exIdx}>
+            <motion.div
+              key={exIdx}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ type: 'spring', stiffness: 320, damping: 28, delay: Math.min(exIdx * 0.05, 0.3) }}
+            >
             <ExerciseCard
               exercise={ex}
               setsDone={setsDone}
@@ -472,7 +507,7 @@ export default function WorkoutScreen({
                 !!activeProfile.completedSets[setKey(exIdx, sIdx)]
               }
             />
-            </div>
+            </motion.div>
           );
         })}
       </div>
@@ -482,16 +517,27 @@ export default function WorkoutScreen({
         <p className="text-[11px] text-zinc-500 mb-3">Rhythm synth for rest periods</p>
         <div className="flex flex-wrap gap-2 items-center">
           {['focus', 'combat', 'chill'].map((track) => (
-            <button
+            <motion.button
               key={track}
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={() => setSynthTrack(track)}
-              className={`px-3 py-2 rounded-lg text-[10px] font-bold uppercase min-h-[44px] cursor-pointer ${
-                synthTrack === track ? 'bg-amber-500 text-black' : 'bg-white/[0.04] text-zinc-400'
+              className={`relative px-3 py-2 rounded-lg text-[10px] font-bold uppercase min-h-[44px] cursor-pointer ${
+                synthTrack === track ? 'text-black' : 'text-zinc-400'
               }`}
             >
-              {track}
-            </button>
+              {synthTrack === track && (
+                <motion.span
+                  layoutId="synth-pill"
+                  className="absolute inset-0 rounded-lg bg-amber-500"
+                  transition={{ type: 'spring', stiffness: 420, damping: 30 }}
+                />
+              )}
+              {synthTrack !== track && (
+                <span className="absolute inset-0 rounded-lg bg-white/[0.04]" />
+              )}
+              <span className="relative z-10">{track}</span>
+            </motion.button>
           ))}
           <Button
             variant={isSynthRunning ? 'danger' : 'secondary'}
@@ -507,7 +553,7 @@ export default function WorkoutScreen({
       {/* Sticky primary actions */}
       <div
         className="fixed left-0 right-0 z-40 px-4 pb-2 pointer-events-none"
-        style={{ bottom: 'calc(72px + env(safe-area-inset-bottom, 0px))' }}
+        style={{ bottom: 'calc(88px + env(safe-area-inset-bottom, 0px))' }}
       >
         <div className="max-w-4xl mx-auto flex gap-2 pointer-events-auto">
           {programStarted && !isFutureDay && !isComplete && (
