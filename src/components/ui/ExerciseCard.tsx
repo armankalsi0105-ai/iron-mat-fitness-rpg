@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import { Check, ChevronDown, ChevronUp, Info } from 'lucide-react';
 import { Exercise } from '../../types';
 import PremiumCard from './PremiumCard';
@@ -24,6 +24,12 @@ interface ExerciseCardProps {
   isSetDone: (setIdx: number) => boolean;
 }
 
+function pulseComplete() {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate(12);
+  }
+}
+
 export default function ExerciseCard({
   exercise,
   setsDone,
@@ -35,6 +41,7 @@ export default function ExerciseCard({
   onOpenCues,
   isSetDone,
 }: ExerciseCardProps) {
+  const reduceMotion = useReducedMotion();
   const specLabel = formatExerciseSpec(exercise);
   const progressPct =
     exercise.sets > 0 ? Math.round((setsDone / exercise.sets) * 100) : 0;
@@ -46,7 +53,9 @@ export default function ExerciseCard({
       variant="elevated"
       padding="md"
       animate={false}
-      className={isComplete ? 'border-emerald-500/20' : undefined}
+      className={`transition-[box-shadow,border-color] duration-300 ${
+        isComplete ? 'border-emerald-500/30 shadow-[0_0_28px_rgba(52,211,153,0.12)]' : ''
+      }`}
     >
       {/* Header */}
       <div className="flex items-start gap-3">
@@ -58,13 +67,29 @@ export default function ExerciseCard({
           trackColor="rgba(255,255,255,0.06)"
           className="shrink-0"
         >
-          {isComplete ? (
-            <Check size={16} className="text-emerald-400" strokeWidth={3} />
-          ) : (
-            <span className="text-[10px] font-bold text-white tabular-nums">
-              {setsDone}/{exercise.sets}
-            </span>
-          )}
+          <AnimatePresence mode="wait" initial={false}>
+            {isComplete ? (
+              <motion.span
+                key="done"
+                initial={reduceMotion ? false : { scale: 0.4, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.6, opacity: 0 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+              >
+                <Check size={16} className="text-emerald-400" strokeWidth={3} />
+              </motion.span>
+            ) : (
+              <motion.span
+                key="count"
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="text-[10px] font-bold text-white tabular-nums"
+              >
+                {setsDone}/{exercise.sets}
+              </motion.span>
+            )}
+          </AnimatePresence>
         </ProgressRing>
 
         <div className="flex-1 min-w-0">
@@ -81,15 +106,16 @@ export default function ExerciseCard({
           <p className="text-body text-zinc-400 mt-0.5 tabular-nums">{specLabel}</p>
         </div>
 
-        <button
+        <motion.button
           type="button"
           onClick={onToggleExpand}
+          whileTap={reduceMotion ? undefined : { scale: 0.9 }}
           className="touch-target shrink-0 p-2 rounded-xl text-zinc-500 hover:text-white hover:bg-white/[0.05] cursor-pointer"
           aria-expanded={isExpanded}
           aria-label={isExpanded ? 'Hide exercise details' : 'Show exercise details'}
         >
           {isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-        </button>
+        </motion.button>
       </div>
 
       {/* Thin progress bar */}
@@ -98,7 +124,7 @@ export default function ExerciseCard({
           className={`h-full rounded-full ${isComplete ? 'bg-emerald-500' : 'bg-gradient-to-r from-amber-500 to-orange-400'}`}
           initial={false}
           animate={{ width: `${progressPct}%` }}
-          transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ type: 'spring', stiffness: 180, damping: 24 }}
         />
       </div>
 
@@ -147,16 +173,43 @@ export default function ExerciseCard({
             <motion.button
               key={sIdx}
               type="button"
-              whileTap={{ scale: 0.92 }}
-              onClick={() => onSetToggle(sIdx)}
-              className={`min-h-[52px] rounded-2xl font-bold text-sm transition cursor-pointer border-2 touch-target ${
+              whileHover={reduceMotion || done ? undefined : { y: -2, scale: 1.04 }}
+              whileTap={reduceMotion ? undefined : { scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 22 }}
+              onClick={() => {
+                if (!done) pulseComplete();
+                onSetToggle(sIdx);
+              }}
+              className={`min-h-[52px] rounded-2xl font-bold text-sm cursor-pointer border-2 touch-target ${
                 done
                   ? 'bg-amber-500 border-amber-400 text-black shadow-[var(--shadow-glow)]'
                   : 'bg-zinc-900/80 border-white/[0.08] text-zinc-300 hover:border-amber-500/40'
               }`}
               aria-label={`Set ${sIdx + 1} ${done ? 'completed' : 'log set'}`}
             >
-              {done ? <Check size={22} strokeWidth={3} className="mx-auto" /> : `S${sIdx + 1}`}
+              <AnimatePresence mode="wait" initial={false}>
+                {done ? (
+                  <motion.span
+                    key="check"
+                    initial={reduceMotion ? false : { scale: 0.4, opacity: 0, rotate: -30 }}
+                    animate={{ scale: 1, opacity: 1, rotate: 0 }}
+                    exit={{ scale: 0.6, opacity: 0 }}
+                    transition={{ type: 'spring', stiffness: 540, damping: 18 }}
+                    className="flex items-center justify-center"
+                  >
+                    <Check size={22} strokeWidth={3} />
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="label"
+                    initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                  >
+                    S{sIdx + 1}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </motion.button>
           );
         })}
@@ -169,6 +222,7 @@ export default function ExerciseCard({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
+            transition={{ type: 'spring', stiffness: 280, damping: 30 }}
             className="overflow-hidden"
           >
             <div className="mt-4 pt-4 border-t border-white/[0.06]">
