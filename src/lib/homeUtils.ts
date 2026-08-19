@@ -3,6 +3,7 @@ import { ACHIEVEMENTS, DAILY_RITUALS } from '../data';
 import { WORKOUTS } from '../data';
 import {
   DAYS_OF_WEEK,
+  TRAINING_WEEK_DAYS,
   computeProgramStreak,
   getCompletedDateKeys,
   getProgramStartDate,
@@ -97,7 +98,9 @@ export function getWeeklyProgress(
   weekEnd.setDate(weekEnd.getDate() + 6);
   const weekLabel = `${weekStart.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${weekEnd.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
 
-  return { days, completedCount, plannedCount, weekLabel };
+  const orderedDays = TRAINING_WEEK_DAYS.map((name) => days[DAYS_OF_WEEK.indexOf(name)]);
+
+  return { days: orderedDays, completedCount, plannedCount, weekLabel };
 }
 
 export interface NextAchievement {

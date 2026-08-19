@@ -8,6 +8,7 @@ import ProgressRing from './ProgressRing';
 import ExerciseVisualizer from '../ExerciseVisualizer';
 import {
   formatExerciseSpec,
+  formatRest,
   getCategoryLabel,
   getCategoryStyle,
 } from '../../lib/exerciseUtils';
@@ -104,6 +105,13 @@ export default function ExerciseCard({
             {exercise.name}
           </h3>
           <p className="text-body text-zinc-400 mt-0.5 tabular-nums">{specLabel}</p>
+          {(exercise.restSec != null && exercise.restSec > 0) || (exercise.rir && exercise.rir !== '—') ? (
+            <p className="text-[11px] text-zinc-500 mt-1">
+              {exercise.restSec != null && exercise.restSec > 0 ? `Rest ${formatRest(exercise.restSec)}` : null}
+              {exercise.restSec != null && exercise.restSec > 0 && exercise.rir && exercise.rir !== '—' ? ' · ' : null}
+              {exercise.rir && exercise.rir !== '—' ? `RIR ${exercise.rir}` : null}
+            </p>
+          ) : null}
         </div>
 
         <motion.button
@@ -225,7 +233,19 @@ export default function ExerciseCard({
             transition={{ type: 'spring', stiffness: 280, damping: 30 }}
             className="overflow-hidden"
           >
-            <div className="mt-4 pt-4 border-t border-white/[0.06]">
+            <div className="mt-4 pt-4 border-t border-white/[0.06] space-y-3">
+              {exercise.technique && (
+                <div>
+                  <p className="text-[10px] font-bold text-amber-500 uppercase tracking-wider mb-1">Technique</p>
+                  <p className="text-[12px] text-zinc-400 leading-relaxed">{exercise.technique}</p>
+                </div>
+              )}
+              {exercise.progression && (
+                <div>
+                  <p className="text-[10px] font-bold text-amber-500 uppercase tracking-wider mb-1">Progression</p>
+                  <p className="text-[12px] text-zinc-400 leading-relaxed">{exercise.progression}</p>
+                </div>
+              )}
               <ExerciseVisualizer
                 exerciseName={exercise.name}
                 targetSpecialization={exercise.category}

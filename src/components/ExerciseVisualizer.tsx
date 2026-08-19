@@ -177,6 +177,33 @@ export const EXERCISE_VISUALS: Record<
   },
 };
 
+const ALIASES: Record<string, string> = {
+  'Smith Machine Bench Press': 'Barbell Bench Press',
+  'Dumbbell Bench Press': 'Barbell Bench Press',
+  'Smith Machine Squat': 'Barbell Squat',
+  'Goblet Squat': 'Goblet Squats',
+  'Cable Chest Fly': 'Push-Ups',
+  'Incline Dumbbell Curls': 'Dumbbell Curls',
+  'Bayesian Cable Curls': 'Dumbbell Curls',
+  'Cable Curls': 'Dumbbell Curls',
+  'Pull-Ups': 'Lat Pulldown',
+  'Chest-Supported Dumbbell Row': 'One-Arm Dumbbell Row',
+  'Single-Arm Cable Row': 'Seated Cable Row',
+  'Straight-Arm Cable Pulldown': 'Lat Pulldown',
+  'Face Pulls': 'Lateral Raises',
+  'Cable Rear-Delt Fly': 'Lateral Raises',
+  'Cable Lateral Raises': 'Lateral Raises',
+  'Dumbbell Lateral Raises': 'Lateral Raises',
+  'Rope Pushdowns': 'Cable Tricep Pushdowns',
+  'Cable Overhead Extensions': 'Cable Tricep Pushdowns',
+  'Bulgarian Split Squat': 'Walking Lunges',
+  'Step-Ups': 'Walking Lunges',
+  'Pallof Press': 'Plank',
+  'Cable Crunches': 'Hanging Knee Raises',
+  'Dead Bugs': 'Plank',
+  'Easy Walk': '20-30 Minute Walk',
+};
+
 const DEFAULT_VISUAL = {
   image: 'https://images.unsplash.com/photo-1517838277536-f5f99be501cd?auto=format&fit=crop&q=80&w=400',
   pattern: 'static' as const,
@@ -296,10 +323,12 @@ export default function ExerciseVisualizer({
 }: ExerciseVisualizerProps) {
   const resolvedVariant: ExerciseVisualizerVariant =
     variant ?? (compact ? 'inline' : 'detail');
-  const visual = useMemo(
-    () => EXERCISE_VISUALS[exerciseName] || DEFAULT_VISUAL,
-    [exerciseName]
-  );
+  const visual = useMemo(() => {
+    const direct = EXERCISE_VISUALS[exerciseName];
+    if (direct) return direct;
+    const alias = ALIASES[exerciseName];
+    return (alias && EXERCISE_VISUALS[alias]) || DEFAULT_VISUAL;
+  }, [exerciseName]);
 
   if (resolvedVariant === 'inline') {
     return <InlinePreview visual={visual} />;
