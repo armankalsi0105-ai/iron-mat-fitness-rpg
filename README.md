@@ -27,3 +27,14 @@ IronPath can run on iOS/Android via an Expo shell that loads the web app in a We
 npm run dev          # terminal 1 — backend + web
 npm run expo         # terminal 2 — Expo dev server
 ```
+
+## Claude Code (same as physics-c-app)
+
+GitHub workflows live in `.github/workflows/` (`@claude` on issues/PRs, plus automatic PR review).
+
+One-time repo setup:
+
+1. Install the [Claude GitHub App](https://github.com/apps/claude) on **this** repository (the same app already used on `physics-c-app`).
+2. Add Actions secret `CLAUDE_CODE_OAUTH_TOKEN` — copy it from `physics-c-app` **Settings → Secrets and variables → Actions**, or generate a new one with `claude setup-token`.
+3. After merge, mention `@claude` on an issue or pull request to confirm it responds.
+
